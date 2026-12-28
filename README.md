@@ -1,4 +1,4 @@
-# The Sims 4 Legacy Tree Manager / 模拟人生4 十代挑战族谱管理器
+# The Sims 4 Legacy Tree Manager / 模拟人生4 族谱管理器
 
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fdaisukez665.github.io%2FSims4-legacy-tree%2F&label=website)](https://daisukez665.github.io/Sims4-legacy-tree/)
 [![Last commit](https://img.shields.io/github/last-commit/Daisukez665/Sims4-legacy-tree)](https://github.com/Daisukez665/Sims4-legacy-tree/commits/main)
@@ -29,7 +29,7 @@ Note: everything runs locally in your browser. Your saves are never uploaded or 
 
 ### How to use
 
-1. Open the website. Click **EN** at the top right to switch the page to English.
+1. Open the website.
 2. Choose or drop one or more save files. Saves are in `Documents\Electronic Arts\The Sims 4\saves\`. Backups such as `.ver0`, `.week.ver0` and `.month.ver0` can be read too.
 3. In the **Family Tree** tab, click the first generation Sim, then click **Set as founder** below the tree.
 4. In the **Legacy** tab, mark the heir of each generation.

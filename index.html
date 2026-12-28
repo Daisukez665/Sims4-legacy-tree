@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>模拟人生4 十代挑战族谱管理器</title>
+<title>模拟人生4 族谱管理器</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -168,7 +168,7 @@ function track(name, title) {
         <polygon points="40,0 6,54 33,62" fill="#b6f28f"/><polygon points="40,0 33,62 74,54" fill="#5fd34a"/>
         <polygon points="6,54 33,62 40,132" fill="#47bf37"/><polygon points="33,62 74,54 40,132" fill="#25902a"/>
       </svg>
-      <h1><small>模拟人生4</small>十代挑战族谱管理器</h1>
+      <h1><small>模拟人生4</small>族谱管理器</h1>
     </div>
     <button class="lang" id="lang">EN</button>
     <p class="sub">把十代挑战每个阶段的存档都读进来，合并成一份完整的家族档案。游戏清除掉的祖先也会留着。设好始祖，标出每代继承人，一眼看清传承主线。</p>
@@ -561,7 +561,7 @@ const EN = {
  "(未命名)": "(unnamed)"
 };
 Object.assign(EN, {
-  "十代挑战族谱管理器": "Legacy Tree Manager",
+  "族谱管理器": "Legacy Tree Manager",
   "把十代挑战每个阶段的存档都读进来，合并成一份完整的家族档案。游戏清除掉的祖先也会留着。设好始祖，标出每代继承人，一眼看清传承主线。": "Read the saves from every stage of your legacy challenge and merge them into one family archive. Ancestors the game removes are kept. Set a founder and mark the heir of each generation to see the main line at a glance.",
   "传承": "Legacy",
   "复制为文字": "Copy as text",
@@ -605,7 +605,7 @@ const STATIC = [];
 function applyStatic() {
   for (const t of STATIC) { const v = X(t.raw, t.en); if (t.el) t.el.placeholder = v; else t.n.data = v; }
   document.documentElement.lang = X('zh-CN', 'en');
-  document.title = X('模拟人生4 存档查看器', 'The Sims 4 Save Viewer');
+  document.title = X('模拟人生4 族谱管理器', 'The Sims 4 Legacy Tree Manager');
   document.getElementById('lang').textContent = X('EN', '中文');
 }
 applyStatic();
