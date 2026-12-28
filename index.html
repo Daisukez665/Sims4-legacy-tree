@@ -1,0 +1,2389 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模拟人生4 十代挑战族谱管理器</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  /* 配色和 NPC图鉴 一致 */
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f1; --card: #ffffff; --ink: #1d2420; --muted: #66706a; --line: #e1e5dd;
+    --accent: #3cc34a; --accent-ink: #06320c; --soft: #eef1ea; --warn: #c2541b; --dead: #8b97a6;
+    --blue: #1e7a34; --on: #ffffff; --grd: #1f8f2c; --hit: #e3f5e2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #131713; --card: #1b201c; --ink: #e8ece6; --muted: #a1aaa3; --line: #2c332d; --soft: #252b26; --warn: #f0a46b; --dead: #7f8da0; --blue: #86e08f; --on: #0f1a11; --grd: #6fe07a; --hit: #24402a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 "Noto Sans SC", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; overflow-x: clip; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px 20px 60px; }
+  .banner { background: var(--card); border-bottom: 1px solid var(--line); }
+  .banner .sub { color: var(--muted); margin: 0; font-size: 14px; flex: 1 1 320px; }
+  h1 { font-size: clamp(26px, 4vw, 34px); line-height: 1.1; margin: 0; font-weight: 900; }
+  h1 small { display: block; font-size: .62em; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+  .hero { max-width: 1240px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .lang { order: 3; padding: 6px 16px; border: 2px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink); font-size: 14px; white-space: nowrap; }
+  .lang:hover { border-color: var(--accent); }
+  @media (max-width: 760px) { .lang { order: 0; margin-left: auto; } .banner .sub { flex-basis: 100%; } }
+  .gem { width: 30px; height: auto; flex: none; }
+  .sub { color: var(--muted); margin: 0 0 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; margin-bottom: 16px; }
+  .drop { border: 2px dashed var(--line); border-radius: 14px; padding: 12px 16px; text-align: center; cursor: pointer; transition: .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--soft); }
+  .drop b { display: block; font-size: 16px; margin-bottom: 2px; }
+  .drop small { color: var(--muted); }
+  .drop .again { display: none; }
+  .loader { padding: 12px; }
+  .loader .status:empty { display: none; }
+  /* 读取之后收成一行 */
+  .loader.done { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; margin-bottom: 10px; }
+  .loader.done .drop { flex: none; padding: 4px 14px; border: 1px solid var(--line); border-radius: 18px; background: var(--soft); color: var(--blue); font-size: 13px; }
+  .loader.done .drop b, .loader.done .drop small { display: none; }
+  .loader.done .drop .again { display: inline; }
+  .loader.done .status { margin: 0; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+  code { background: var(--soft); padding: 1px 6px; border-radius: 5px; font-size: 13px; word-break: break-all; }
+  .status { margin-top: 8px; color: var(--muted); }
+  .status.err { color: var(--warn); }
+  .stats { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0 4px 10px; }
+  .stat { display: flex; align-items: baseline; gap: 5px; }
+  .stat .n { font-size: 17px; line-height: 1.5; font-weight: 900; color: var(--grd); }
+  .stat .l { font-size: 12px; color: var(--muted); }
+  h2 { font-size: 20px; line-height: 1.2; font-weight: 900; margin: 0 0 14px; color: var(--blue); }
+  .opts label { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; cursor: pointer; }
+  .opts input[type=radio], .opts input[type=checkbox] { margin-top: 5px; accent-color: var(--accent); }
+  .opts .hint { color: var(--muted); font-size: 13px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  input[type=search] { flex: 1; min-width: 200px; height: 44px; padding: 0 14px; border: 2px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink); font: inherit; }
+  .pick { margin-top: 8px; max-height: 180px; overflow: auto; border: 1px solid var(--line); border-radius: 9px; display: none; }
+  .pick div { padding: 7px 12px; cursor: pointer; border-bottom: 1px solid var(--line); }
+  .pick div:last-child { border-bottom: 0; }
+  .pick div:hover { background: var(--soft); }
+  .chosen { margin-top: 8px; font-size: 14px; }
+  .chosen button { margin-left: 8px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 11px 20px; cursor: pointer; }
+  .primary { background: var(--accent); color: var(--accent-ink); font-weight: 700; border-radius: 22px; padding: 11px 24px; }
+  .primary:hover { filter: brightness(1.06); }
+  .primary:disabled { opacity: .5; cursor: default; }
+  .ghost { background: var(--soft); color: var(--blue); border-radius: 18px; padding: 5px 12px; border: 1px solid var(--line); font-size: 13px; }
+  .summary { color: var(--muted); margin-left: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--ink); font-weight: 700; font-size: 12px; white-space: nowrap; position: sticky; top: 0; background: var(--soft); }
+  .tablewrap { max-height: 420px; overflow: auto; border: 1px solid var(--line); border-radius: 16px; }
+  .tag { font-size: 12px; padding: 1px 7px; border-radius: 20px; background: var(--soft); white-space: nowrap; }
+  .tag.dead { background: transparent; border: 1px solid var(--dead); color: var(--dead); }
+  .tag.gone { background: transparent; border: 1px dashed var(--muted); color: var(--muted); }
+  .help ol { padding-left: 20px; margin: 6px 0; }
+  .help li { margin: 4px 0; }
+  .hidden { display: none; }
+  .treebar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .treebar select { font: inherit; height: 40px; padding: 0 10px; border-radius: 20px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); }
+  .treewrap { position: relative; overflow: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); height: 560px; cursor: grab; }
+  .treewrap.drag { cursor: grabbing; }
+  .treewrap svg { display: block; }
+  .tsearch { position: relative; flex: 1; min-width: 200px; }
+  .tsearch .pick { position: absolute; left: 0; right: 0; z-index: 5; background: var(--card); margin-top: 4px; }
+  .legend { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 10px; vertical-align: -1px; }
+  .namelink { cursor: pointer; color: var(--blue); }
+  .namelink:hover { text-decoration: underline; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; padding: 6px 0; position: sticky; top: 0; z-index: 30; background: var(--bg); }
+  .panel .card { scroll-margin-top: 60px; }
+  @media (max-width: 760px) { .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .tabs button { flex: none; padding: 0 14px; } .tabs #goBack { position: sticky; left: 0; z-index: 1; } }
+  .tabs #goBack { color: var(--blue); background: var(--soft); border-color: var(--line); padding: 0 14px; }
+  .tabs #goBack:disabled { color: var(--dead); cursor: default; }
+  .tabs button { background: var(--bg); color: var(--ink); border: 2px solid var(--line); border-radius: 20px; height: 40px; padding: 0 18px; font-weight: 500; }
+  .tabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .panel { display: none; } .panel.on { display: block; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+  .filters select, .filters input[type=search] { font: inherit; height: 40px; padding: 0 12px; border-radius: 20px; border: 2px solid var(--line); background: var(--bg); color: var(--ink); }
+  .filters input[type=search] { flex: 1; min-width: 160px; }
+  .count { color: var(--muted); font-size: 13px; margin: 4px 0 8px; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.sm { font-size: 13px; color: var(--muted); }
+  .chip { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 20px; background: var(--soft); color: var(--blue); margin: 1px 2px; white-space: nowrap; }
+  .chip.green { background: var(--hit); color: var(--grd); } .chip.grey { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+  details summary { cursor: pointer; color: var(--blue); font-weight: 600; margin-bottom: 8px; }
+  tr.clickrow { cursor: pointer; } tr.clickrow:hover td { background: var(--soft); }
+  .btn-s { font-size: 12px; padding: 2px 10px; border-radius: 14px; background: var(--hit); color: var(--grd); border: 0; white-space: nowrap; }
+  .treeinfo { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .treeinfo:empty { display: none; }
+  .treeinfo .k { color: var(--muted); font-size: 12px; margin-right: 4px; }
+  .treeinfo .acts { margin-left: auto; display: flex; gap: 6px; }
+  tr.hl td { background: var(--hit); }
+  input[type=checkbox] { accent-color: var(--accent); }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  footer { color: var(--muted); font-size: 13px; text-align: center; margin-top: 30px; }
+  .lghead { display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: baseline; margin-bottom: 12px; font-size: 14px; }
+  .lghead b { color: var(--grd, var(--accent)); font-size: 16px; }
+  .gen { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 0 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .gen .gn { font-weight: 700; color: var(--accent); font-size: 15px; line-height: 1.3; }
+  .gen .gn small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+  .gen .heir { font-size: 15px; font-weight: 600; }
+  .gen .crown { color: #c99a06; margin-right: 4px; }
+  .gen .meta { color: var(--muted); font-size: 13px; margin: 2px 0 6px; line-height: 1.7; }
+  .gen .others { font-size: 13px; line-height: 1.8; }
+  .gen .others .k { color: var(--muted); margin-right: 4px; }
+  .gen textarea { width: 100%; min-height: 40px; margin-top: 6px; font: inherit; font-size: 13.5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); resize: vertical; }
+  .gen.nohe .heir { color: var(--muted); font-weight: 400; }
+  .lgacts { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+  .linkbox { margin-top: 14px; padding: 14px; border: 2px solid var(--accent); border-radius: 14px; }
+  .linkbox h2 { margin-bottom: 4px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+  #archCard .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .treeedit { margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); gap: 8px 14px; align-items: start; }
+  .treeedit:empty { display: none; }
+  @media (max-width: 760px) { .treeedit { grid-template-columns: 1fr; } }
+  .treeedit textarea { width: 100%; min-height: 64px; font: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); resize: vertical; }
+  .treeedit .life { font-size: 13px; line-height: 1.8; }
+  .treeedit input, .daynum { width: 80px; font: inherit; font-size: 13px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+</style>
+<!-- 访问统计（GoatCounter）：只记页面和按钮名称，不记玩家名字、存档内容和网址参数 -->
+<script>
+window.goatcounter = { no_onload: true, allow_frame: true, path: () => location.pathname };
+const gcWait = [];
+let gcReady = false;
+function gcStart() {
+  const g = window.goatcounter, base = g.get_data;
+  g.get_data = (v) => { const d = base(v); delete d.q; return d; };
+  gcReady = true; g.count(); gcWait.splice(0).forEach((e) => g.count(e));
+}
+function track(name, title) {
+  const e = { path: name, title: title || name, event: true };
+  try { if (gcReady) window.goatcounter.count(e); else if (gcWait.length < 20) gcWait.push(e); } catch (_) {}
+}
+</script>
+<script data-goatcounter="https://daisuk.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="gcStart()"></script>
+</head>
+<body>
+<header class="banner">
+  <div class="hero">
+    <div class="brand">
+      <svg class="gem" viewBox="0 0 80 132" aria-hidden="true">
+        <polygon points="40,0 6,54 33,62" fill="#b6f28f"/><polygon points="40,0 33,62 74,54" fill="#5fd34a"/>
+        <polygon points="6,54 33,62 40,132" fill="#47bf37"/><polygon points="33,62 74,54 40,132" fill="#25902a"/>
+      </svg>
+      <h1><small>模拟人生4</small>十代挑战族谱管理器</h1>
+    </div>
+    <button class="lang" id="lang">EN</button>
+    <p class="sub">把十代挑战每个阶段的存档都读进来，合并成一份完整的家族档案。游戏清除掉的祖先也会留着。设好始祖，标出每代继承人，一眼看清传承主线。</p>
+  </div>
+</header>
+<main>
+
+  <section class="card loader" id="loader">
+    <div class="drop" id="drop">
+      <span class="again">换一个存档</span>
+      <b>点击选择或拖入存档文件（.save，可多选）</b>
+      <small>存档位置：<code>文档\Electronic Arts\The Sims 4\saves\</code>　文件名形如 <code>Slot_00000001.save</code><br>
+      文件只在你的浏览器里读取，不会上传到任何地方。</small>
+      <input type="file" id="file" accept=".save,.ver0,.ver1,.ver2,.ver3,.ver4" multiple hidden>
+    </div>
+    <div class="status" id="status"></div>
+    <div id="linkBox" class="linkbox hidden">
+      <h2>这是一个新存档，下面这些小人可能和档案里的是同一个人</h2>
+      <p class="hint">比如通过资料库搬进新存档的家族成员。勾选的会合并成同一个人，没勾选的会当作新的人。你玩过的家庭已经预先勾选。</p>
+      <div class="row" style="margin:6px 0"><button class="ghost" id="lkAll">全选</button><button class="ghost" id="lkNone">全不选</button><span class="count" id="lkCount"></span></div>
+      <div class="tablewrap" style="max-height:300px"><table><thead><tr><th></th><th>名字</th><th>新存档年龄段</th><th>档案里年龄段</th></tr></thead><tbody id="lkBody"></tbody></table></div>
+      <div class="row" style="margin-top:10px"><button class="primary" id="lkOk">确认合并</button></div>
+    </div>
+  </section>
+
+  <section class="card" id="archCard">
+    <h2>家族档案</h2>
+    <p class="hint">每次读取存档，小人和亲属关系都会存进档案。去世的、被游戏清除的人都会一直留着。可以一次选多个旧备份，把以前的人补进来。</p>
+    <div id="archInfo" class="count"></div>
+    <div class="row">
+      <button class="ghost" id="archExport">导出档案</button>
+      <button class="ghost" id="archImport">导入档案</button>
+      <button class="ghost" id="archClear">清空档案</button>
+      <input type="file" id="archFile" accept=".json" hidden>
+    </div>
+    <details id="archSaves" style="margin-top:10px"><summary>存档时间线</summary>
+      <p class="hint">游戏只记录每个存档自己的天数。新存档会接在档案最后一天之后。顺序不对的话，可以改“起始天”。</p>
+      <div class="tablewrap"><table><thead><tr><th>存档</th><th>最后读取的文件</th><th class="num">存档内天数</th><th class="num">起始天</th></tr></thead><tbody id="archSavesBody"></tbody></table></div>
+    </details>
+  </section>
+
+  <section id="result" class="hidden">
+    <div class="stats" id="stats"></div>
+    <nav class="tabs" id="tabs">
+      <button id="goBack" disabled>← 上一步</button>
+      <button data-tab="legacy">传承</button>
+      <button data-tab="tree" class="on">族谱</button>
+      <button data-tab="sims">小人</button>
+      <button data-tab="hh" data-en="Households">家庭</button>
+      <button data-tab="export">导出 GEDCOM</button>
+    </nav>
+    <div class="panel" data-panel="legacy">
+      <div class="card" id="legacyCard">
+        <h2>传承</h2>
+        <div id="lgEmpty" class="hint"></div>
+        <div id="lgHead" class="lghead"></div>
+        <div id="lgList"></div>
+        <div class="row lgacts" id="lgActs">
+          <button class="ghost" id="lgCopy">复制为文字</button>
+          <button class="ghost" id="lgCsv">导出表格（CSV）</button>
+          <span class="count" id="lgMsg"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel on" data-panel="tree">
+
+    <div class="card" id="treeCard">
+      <h2>族谱查看</h2>
+      <div class="treebar">
+        <div class="tsearch"><input type="search" id="tsearch" placeholder="搜索小人，以他为中心查看" style="width:100%"><div class="pick" id="tpick"></div></div>
+        <label>祖先 <select id="upGen"><option>1</option><option>2</option><option selected>3</option><option>4</option></select> 代</label>
+        <label>子孙 <select id="downGen"><option>1</option><option selected>2</option><option>3</option><option>4</option></select> 代</label>
+        <button class="ghost" id="zin">放大</button><button class="ghost" id="zout">缩小</button><button class="ghost" id="zfit">居中</button>
+      </div>
+      <div class="treewrap" id="treewrap"></div>
+      <div id="treeInfo" class="treeinfo"></div>
+      <div id="treeEdit" class="treeedit"></div>
+      <div class="legend">点击任意小人切换中心，可拖动画面浏览。实线是配偶，虚线是未婚伴侣，点线是前配偶。<i style="background:#2f6fe0"></i>男<i style="background:#e0559a"></i>女<i style="background:var(--dead)"></i>已去世<i style="border:1px dashed var(--muted)"></i>已被游戏清除</div>
+    </div>
+
+    </div>
+
+    <div class="panel" data-panel="sims">
+      <div class="card" id="matchCard">
+        <h2>配对助手</h2>
+        <div class="filters">
+          <div class="tsearch"><input type="search" id="mSearch" placeholder="搜索要找对象的小人" style="width:100%"><div class="pick" id="mPick"></div></div>
+        </div>
+        <div id="mChosen" class="count"></div>
+        <div class="filters" id="mOpts">
+          <select id="mAge"><option value="same">同一年龄段</option><option value="near" selected>相邻年龄段</option><option value="any">不限年龄段</option></select>
+          <select id="mSex"><option value="opp">异性</option><option value="same">同性</option><option value="any">不限性别</option></select>
+          <select id="mBlood"><option value="3" selected>排除三代以内血亲</option><option value="4">排除四代以内血亲</option><option value="2">只排除两代以内血亲</option><option value="0">不排除血亲</option></select>
+          <select id="mTown"><option value="">任何城镇</option><option value="same">同一城镇</option></select>
+          <label style="font-size:14px"><input type="checkbox" id="mFree" checked> 只看未婚未订婚</label>
+          <label style="font-size:14px"><input type="checkbox" id="mOtherHH" checked> 排除同一家庭</label>
+        </div>
+        <div class="count" id="mCount"></div>
+        <div class="tablewrap" style="max-height:420px"><table>
+          <thead><tr><th>候选</th><th>性别</th><th>年龄段</th><th>种族</th><th>婚姻状态</th><th>家庭</th><th>住址</th></tr></thead>
+          <tbody id="mBody"></tbody></table></div>
+      </div>
+
+      <div class="card">
+        <h2>全部小人</h2>
+        <div class="filters">
+          <select id="sKind"><option value="">全部种族</option><option value="human">人类</option><option value="any">所有特殊种族</option><option value="alien">外星人</option><option value="vampire">吸血鬼</option><option value="mermaid">人鱼</option><option value="witch">法师</option><option value="werewolf">狼人</option><option value="fairy">仙子</option><option value="ghost">鬼魂</option><option value="servo">机器人</option><option value="plant">植物人</option><option value="reaper">死神</option><option value="skeleton">骷髅</option><option value="scarecrow">稻草人</option></select>
+          <select id="sAge"><option value="">全部年龄段</option></select>
+          <select id="sSex"><option value="">全部性别</option><option value="M">男</option><option value="F">女</option></select>
+          <select id="sLife"><option value="alive" selected>在世</option><option value="dead">已去世</option><option value="">在世和去世</option></select>
+          <select id="sMar"><option value="">全部婚姻状态</option><option value="single">单身</option><option value="married">已婚</option><option value="engaged">已订婚</option><option value="ex">离异或丧偶</option><option value="partner">单身，有孩</option></select>
+          <select id="sTown"><option value="">全部城镇</option><option value="none">没有住处</option></select>
+          <select id="sPar"><option value="">父母不限</option><option value="has">有父母记录</option><option value="none">没有父母记录</option></select>
+          <select id="sSib"><option value="">兄弟姐妹不限</option><option value="has">有兄弟姐妹</option><option value="none">没有兄弟姐妹</option></select>
+          <select id="sKid"><option value="">子女不限</option><option value="has">有子女</option><option value="none">没有子女</option></select>
+          <select id="sSort"><option value="name">按名字</option><option value="age">按年龄段</option><option value="town">按城镇</option><option value="hh">按家庭</option></select>
+          <label style="font-size:14px"><input type="checkbox" id="sPets"> 包括宠物</label>
+          <input type="search" id="sSearch" placeholder="搜索名字或家庭">
+        </div>
+        <div class="count" id="sCount"></div>
+        <div class="tablewrap" style="max-height:600px"><table>
+          <thead><tr><th>名字</th><th>性别</th><th>年龄段</th><th>种族</th><th>婚姻状态</th><th>家庭</th><th>住址</th><th>父亲</th><th>母亲</th><th>兄弟姐妹</th><th class="num">子女</th><th></th></tr></thead>
+          <tbody id="sBody"></tbody></table></div>
+        <p class="legend">婚姻状态来自存档里的配偶、订婚和前配偶记录。恋爱中但还没订婚的情侣，存档里这部分还读不出来，会显示为单身。点名字可以看族谱，点“找对象”会在上面的配对助手里列出候选。</p>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="lots">
+      <div class="card">
+        <h2>城镇与用地</h2>
+        <details id="townBox"><summary>各城镇概况</summary><div class="tablewrap" style="max-height:300px"><table>
+          <thead><tr><th>城镇</th><th class="num" data-en="Lots">用地</th><th class="num">有人住</th><th class="num">空房</th><th class="num">空地</th></tr></thead>
+          <tbody id="townBody"></tbody></table></div></details>
+        <div class="filters">
+          <select id="lTown"></select>
+          <select id="lState">
+            <option value="">全部状态</option><option value="occ">有人住</option><option value="vacant">空房（可入住）</option>
+            <option value="empty" data-en="Empty lot">空地</option><option value="apt">公寓单元</option><option value="sparse">家具很少</option>
+          </select>
+          <select id="lType"><option value="">全部类型</option><option value="res">住宅</option><option value="pub">公共用地</option></select>
+          <select id="lSort"><option value="town">按城镇</option><option value="cost">按物品总价</option><option value="beds">按卧室数</option><option value="objs">按物品数</option><option value="name">按名字</option></select>
+          <input type="search" id="lSearch" placeholder="搜索用地或家庭">
+        </div>
+        <div class="count" id="lCount"></div>
+        <div class="tablewrap" style="max-height:560px"><table>
+          <thead><tr><th>用地</th><th>城镇</th><th>类型</th><th>住户</th><th>房型</th><th class="num">物品数</th><th class="num">物品总价</th></tr></thead>
+          <tbody id="lBody"></tbody></table></div>
+        <p class="legend">物品总价是用地上所有物品的价格总和，不包括墙、地板和地皮，所以比游戏里显示的用地价值低。公寓单元的家具记在整栋楼里，这里显示为“—”。</p>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="hh">
+      <div class="card">
+        <h2 data-en="Households">家庭</h2>
+        <div class="filters">
+          <select id="hSort"><option value="money">按存款</option><option value="size">按人数</option><option value="name">按名字</option></select>
+          <label style="font-size:14px"><input type="checkbox" id="hHidden"> 显示隐藏家庭</label>
+          <label style="font-size:14px"><input type="checkbox" id="hHomeless"> 只看没有住处的</label>
+          <input type="search" id="hSearch" placeholder="搜索家庭或成员">
+        </div>
+        <div class="count" id="hCount"></div>
+        <div class="tablewrap" style="max-height:600px"><table>
+          <thead><tr><th>家庭</th><th>成员</th><th>住址</th><th class="num">存款</th></tr></thead>
+          <tbody id="hBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="panel" data-panel="export">
+    <div class="card opts">
+      <h2>导出范围</h2>
+      <label><input type="radio" name="scope" value="related" checked>
+        <span>所有有亲属或婚姻关系的小人<br><span class="hint">没有任何父母、子女、配偶记录的独立小人不导出</span></span></label>
+      <label><input type="radio" name="scope" value="all">
+        <span>存档里的全部小人</span></label>
+      <label><input type="radio" name="scope" value="family">
+        <span>只导出某个小人所在的家族<br><span class="hint">包括所有通过血缘或婚姻能连到这个小人的人</span></span></label>
+      <div id="familyBox" class="hidden">
+        <input type="search" id="search" placeholder="输入名字搜索小人">
+        <div class="pick" id="pick"></div>
+        <div class="chosen" id="chosen"></div>
+      </div>
+      <h2 style="margin-top:18px">其他选项</h2>
+      <label><input type="checkbox" id="optRemoved" checked>
+        <span>包括已被游戏清除的祖先<br><span class="hint">游戏会删掉一些去世很久的小人。游戏只保留了他们的性别和亲属关系，没有保留名字，所以显示为“未知”</span></span></label>
+      <label><input type="checkbox" id="optPets">
+        <span>包括宠物</span></label>
+      <div class="row" style="margin-top:16px">
+        <button class="primary" id="dl">下载 .ged 文件</button>
+        <span class="summary" id="summary"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>预览</h2>
+      <div class="tablewrap"><table>
+        <thead><tr><th>名字</th><th>性别</th><th>年龄段</th><th>状态</th><th>父母</th><th>配偶</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table></div>
+    </div>
+    </div>
+  </section>
+
+
+  <footer>存档只在你的浏览器里读取，不会上传。本站只统计匿名访问量和点击次数。与 EA 和 Maxis 无关。</footer>
+</main>
+
+<script>
+// ===== 语言 =====
+// EN 是中文到英文的对照表。网页上写好的文字和存档里的年龄段、用地类型都查这张表。
+const EN = {
+ "模拟人生4": "The Sims 4",
+ "存档查看器": "Save Viewer",
+ "查看存档里的族谱、模拟市民信息、城镇用地和家庭，还可以把族谱导出为 GEDCOM（.ged）文件，导入 Ahnenblatt、Gramps 等族谱软件。": "View the family trees, Sim details, towns, lots and households in your save. You can also export the family tree as a GEDCOM (.ged) file for genealogy software such as Ahnenblatt or Gramps.",
+ "点击选择或拖入存档文件（.save）": "Click to choose a save file (.save), or drop it here",
+ "存档位置：": "Save location: ",
+ "文档\\Electronic Arts\\The Sims 4\\saves\\": "Documents\\Electronic Arts\\The Sims 4\\saves\\",
+ "← 上一步": "← Back",
+ "换一个存档": "Open another save",
+ "文件名形如": "File names look like",
+  "文件只在你的浏览器里读取，不会上传到任何地方。": "The file is read in your browser only. It is never uploaded.",
+ "族谱": "Family Tree",
+ "小人": "Sims",
+ "城镇与用地": "Towns and Lots",
+ "家庭": "Household",
+ "导出 GEDCOM": "Export GEDCOM",
+ "族谱查看": "Family Tree",
+ "搜索小人，以他为中心查看": "Search for a Sim",
+ "祖先": "Ancestors",
+ "代": "gen.",
+ "子孙": "Descendants",
+ "放大": "Zoom in",
+ "缩小": "Zoom out",
+ "居中": "Centre",
+ "点击任意小人切换中心，可拖动画面浏览。实线是配偶，虚线是未婚伴侣，点线是前配偶。": "Click a Sim to centre the tree on them. Drag to move around. Solid line: spouse. Dashed line: unmarried partner. Dotted line: former spouse.",
+ "男": "Male",
+ "女": "Female",
+ "已去世": "Deceased",
+ "已被游戏清除": "Removed by the game",
+ "配对助手": "Matchmaker",
+ "搜索要找对象的小人": "Search for a Sim to find matches for",
+ "同一年龄段": "Same life stage",
+ "相邻年龄段": "Same or adjacent life stage",
+ "不限年龄段": "Any life stage",
+ "异性": "Opposite sex",
+ "同性": "Same sex",
+ "不限性别": "Any sex",
+ "排除三代以内血亲": "Exclude relatives within 3 generations",
+ "排除四代以内血亲": "Exclude relatives within 4 generations",
+ "只排除两代以内血亲": "Exclude relatives within 2 generations",
+ "不排除血亲": "Do not exclude relatives",
+ "任何城镇": "Any town",
+ "同一城镇": "Same town",
+ "只看未婚未订婚": "Not married or engaged",
+ "排除同一家庭": "Exclude same household",
+ "候选": "Match",
+ "性别": "Sex",
+ "年龄段": "Life stage",
+ "婚姻状态": "Relationship",
+ "住址": "Home",
+ "全部小人": "All Sims",
+ "全部年龄段": "All life stages",
+ "全部性别": "All sexes",
+ "在世": "Living",
+ "在世和去世": "Living and deceased",
+ "全部婚姻状态": "All relationships",
+ "单身": "Single",
+ "已婚": "Married",
+ "已订婚": "Engaged",
+ "离异或丧偶": "Divorced or widowed",
+ "单身，有孩": "Single, with children",
+ "全部城镇": "All towns",
+ "没有住处": "No home",
+ "父母不限": "Parents: any",
+ "有父母记录": "Has parents on record",
+ "没有父母记录": "No parents on record",
+ "兄弟姐妹不限": "Siblings: any",
+ "有兄弟姐妹": "Has siblings",
+ "没有兄弟姐妹": "No siblings",
+ "子女不限": "Children: any",
+ "有子女": "Has children",
+ "没有子女": "No children",
+ "按名字": "Sort by name",
+ "按年龄段": "Sort by life stage",
+ "按城镇": "Sort by town",
+ "按家庭": "Sort by household",
+ "包括宠物": "Include pets",
+ "搜索名字或家庭": "Search name or household",
+ "名字": "Name",
+ "父亲": "Father",
+ "母亲": "Mother",
+ "兄弟姐妹": "Siblings",
+ "子女": "Children",
+ "婚姻状态来自存档里的配偶、订婚和前配偶记录。恋爱中但还没订婚的情侣，存档里这部分还读不出来，会显示为单身。点名字可以看族谱，点“找对象”会在上面的配对助手里列出候选。": "Relationships come from the spouse, engagement and former spouse records in the save. Couples who are dating but not engaged cannot be read yet, so they appear as single. Click a name to see the family tree. Click Find match to list matches in the Matchmaker above.",
+ "各城镇概况": "Town overview",
+ "城镇": "Town",
+ "用地": "Lot",
+ "有人住": "Occupied",
+ "空房": "Vacant",
+ "空地": "Empty",
+ "全部状态": "All statuses",
+ "空房（可入住）": "Vacant house",
+ "公寓单元": "Apartment unit",
+ "家具很少": "Few objects",
+ "全部类型": "All types",
+ "住宅": "Residential",
+ "公共用地": "Community lot",
+ "按物品总价": "Sort by object value",
+ "按卧室数": "Sort by bedrooms",
+ "按物品数": "Sort by objects",
+ "搜索用地或家庭": "Search lot or household",
+ "类型": "Type",
+ "住户": "Residents",
+ "房型": "Rooms",
+ "物品数": "Objects",
+ "物品总价": "Object value",
+ "物品总价是用地上所有物品的价格总和，不包括墙、地板和地皮，所以比游戏里显示的用地价值低。公寓单元的家具记在整栋楼里，这里显示为“—”。": "Object value is the total price of all objects on the lot. It leaves out walls, floors and land, so it is lower than the lot value shown in the game. Apartment furniture is recorded under the whole building, so units show “—” here.",
+ "按存款": "Sort by funds",
+ "按人数": "Sort by size",
+ "显示隐藏家庭": "Show hidden households",
+ "只看没有住处的": "Only households with no home",
+ "搜索家庭或成员": "Search household or member",
+ "成员": "Members",
+ "存款": "Funds",
+ "导出范围": "What to export",
+ "所有有亲属或婚姻关系的小人": "All Sims with a family or marriage link",
+ "没有任何父母、子女、配偶记录的独立小人不导出": "Sims with no parents, children or spouse on record are left out",
+ "存档里的全部小人": "Every Sim in the save",
+ "只导出某个小人所在的家族": "Only the family of one Sim",
+ "包括所有通过血缘或婚姻能连到这个小人的人": "Everyone linked to this Sim by blood or marriage",
+ "输入名字搜索小人": "Type a name to search",
+ "其他选项": "Other options",
+ "包括已被游戏清除的祖先": "Include ancestors removed by the game",
+ "游戏会删掉一些去世很久的小人。游戏只保留了他们的性别和亲属关系，没有保留名字，所以显示为“未知”": "The game deletes some long dead Sims. It keeps their sex and family links but not their names, so they appear as “Unknown”",
+ "下载 .ged 文件": "Download .ged file",
+ "预览": "Preview",
+ "状态": "Status",
+ "父母": "Parents",
+ "配偶": "Spouse",
+ "导入 Ahnenblatt": "Import into Ahnenblatt",
+ "打开 Ahnenblatt，选择": "Open Ahnenblatt and choose ",
+ "Datei → Öffnen": "File → Open",
+ "（文件 → 打开）。英文界面是 File → Open。": ". In the German version it is Datei → Öffnen.",
+ "文件类型选 GEDCOM（*.ged），选中下载的文件。": "Choose GEDCOM (*.ged) as the file type, then pick the file you downloaded.",
+ "如果中文名字显示成乱码，在导入设置里把字符集选为 UTF-8。": "If names look garbled, set the character set to UTF-8 in the import settings.",
+ "小人的年龄段、所属家庭和 Sim ID 会写在每个人的备注里。游戏不记录出生和死亡日期，所以去世的小人只标记为“已去世”。": "Each Sim’s life stage, household and Sim ID go into their notes. The game does not record birth or death dates, so deceased Sims are only marked as deceased.",
+ "存档只在你的浏览器里读取，不会上传。本站只统计匿名访问量和点击次数。与 EA 和 Maxis 无关。": "Your save is read in your browser only and is never uploaded. This site only counts anonymous visits and clicks. Not affiliated with EA or Maxis.",
+ "种族": "Type",
+ "全部种族": "All types of Sims",
+ "所有特殊种族": "Any non-human",
+ "人类": "Human",
+ "外星人": "Alien",
+ "吸血鬼": "Vampire",
+ "人鱼": "Mermaid",
+ "法师": "Spellcaster",
+ "狼人": "Werewolf",
+ "仙子": "Fairy",
+ "鬼魂": "Ghost",
+ "机器人": "Servo",
+ "植物人": "PlantSim",
+ "死神": "Grim Reaper",
+ "骷髅": "Skeleton",
+ "稻草人": "Scarecrow",
+ "新生儿": "Newborn",
+ "婴儿": "Infant",
+ "幼儿": "Toddler",
+ "儿童": "Child",
+ "青少年": "Teen",
+ "青年": "Young Adult",
+ "成年": "Adult",
+ "老年": "Elder",
+ "酒吧": "Bar",
+ "夜店": "Nightclub",
+ "健身房": "Gym",
+ "图书馆": "Library",
+ "酒廊": "Lounge",
+ "博物馆": "Museum",
+ "公园": "Park",
+ "出租度假屋": "Rental",
+ "零售店": "Retail",
+ "咖啡馆": "Café",
+ "警察局": "Police Station",
+ "医院": "Hospital",
+ "科学实验室": "Science Lab",
+ "兽医诊所": "Vet Clinic",
+ "海滩": "Beach",
+ "学生宿舍": "University Housing",
+ "高中": "High School",
+ "其他": "Other",
+ "(未命名)": "(unnamed)"
+};
+Object.assign(EN, {
+  "十代挑战族谱管理器": "Legacy Tree Manager",
+  "把十代挑战每个阶段的存档都读进来，合并成一份完整的家族档案。游戏清除掉的祖先也会留着。设好始祖，标出每代继承人，一眼看清传承主线。": "Read the saves from every stage of your legacy challenge and merge them into one family archive. Ancestors the game removes are kept. Set a founder and mark the heir of each generation to see the main line at a glance.",
+  "传承": "Legacy",
+  "复制为文字": "Copy as text",
+  "导出表格（CSV）": "Export table (CSV)",
+  "家族档案": "Family archive",
+  "导出档案": "Export archive",
+  "导入档案": "Import archive",
+  "清空档案": "Clear archive",
+  "存档时间线": "Save timeline",
+  "存档": "Save",
+  "最后读取的文件": "Last file read",
+  "存档内天数": "Days in this save",
+  "起始天": "Starts on day",
+  "全选": "Select all",
+  "全不选": "Select none",
+  "确认合并": "Merge",
+  "名字": "Name",
+  "新存档年龄段": "Life stage in new save",
+  "档案里年龄段": "Life stage in archive",
+  "这是一个新存档，下面这些小人可能和档案里的是同一个人": "This is a new save. These Sims may be the same people as some in the archive",
+  "比如通过资料库搬进新存档的家族成员。勾选的会合并成同一个人，没勾选的会当作新的人。你玩过的家庭已经预先勾选。": "For example, family members you moved in from the Gallery library. Ticked Sims are merged with the archived person. Unticked Sims are kept as new people. Sims from played households are ticked already.",
+  "每次读取存档，小人和亲属关系都会存进档案。去世的、被游戏清除的人都会一直留着。可以一次选多个旧备份，把以前的人补进来。": "Each time you read a save, its Sims and family links go into the archive. Dead Sims and Sims removed by the game stay in it. You can pick several old backups at once to add earlier Sims.",
+  "游戏只记录每个存档自己的天数。新存档会接在档案最后一天之后。顺序不对的话，可以改“起始天”。": "The game counts days separately in each save. A new save continues after the last day in the archive. Change “Starts on day” if the order is wrong.",
+  "点击选择或拖入存档文件（.save，可多选）": "Click to choose or drop save files (.save, several allowed)",
+});
+const LANG_KEY = 'sims4save_lang';
+let LANG = null;
+try { LANG = localStorage.getItem(LANG_KEY); } catch (e) {}
+if (LANG !== 'zh' && LANG !== 'en') LANG = /^zh/i.test(navigator.language || '') ? 'zh' : 'en';
+{ const q = new URLSearchParams(location.search).get('lang'); if (q) { LANG = q === 'zh' ? 'zh' : 'en'; try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {} } }
+const X = (zh, en) => LANG === 'en' ? en : zh;                       // 两种写法二选一
+const tr = (zh) => LANG === 'en' ? (EN[zh] ?? zh) : zh;              // 查对照表
+const trName = (n) => n === '(未命名)' ? tr(n) : n;                      // 存档里的名字不翻译
+const num = (n, one, many) => n + ' ' + (n === 1 ? one : many);     // 英文单复数
+const LIST = () => X('，', ', ');
+// 记下网页上写好的中文，切换语言时整体替换
+const STATIC = [];
+{ const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (w.nextNode()) { const n = w.currentNode, z = n.data.replace(/\s+/g, ' ').trim(); if (z in EN && !n.parentNode.closest('script,style')) STATIC.push({ n, raw: n.data, en: n.data.match(/^\s*/)[0] + (n.parentNode.dataset.en || EN[z]) + n.data.match(/\s*$/)[0] }); }
+  document.querySelectorAll('[placeholder]').forEach(el => STATIC.push({ el, raw: el.placeholder, en: EN[el.placeholder] })); }
+function applyStatic() {
+  for (const t of STATIC) { const v = X(t.raw, t.en); if (t.el) t.el.placeholder = v; else t.n.data = v; }
+  document.documentElement.lang = X('zh-CN', 'en');
+  document.title = X('模拟人生4 存档查看器', 'The Sims 4 Save Viewer');
+  document.getElementById('lang').textContent = X('EN', '中文');
+}
+applyStatic();
+</script>
+<script>
+// ===== Sims 4 save -> GEDCOM core (no dependencies) =====
+// Field numbers come from the EA.Sims4.Persistence protobuf schema.
+const S4G = (() => {
+  const SAVE_TYPE = 0x0000000D;
+
+  // ---------- DBPF ----------
+  function readDbpf(buf) {
+    const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+    const magic = String.fromCharCode(buf[0], buf[1], buf[2], buf[3]);
+    if (magic !== 'DBPF') throw new Error(X('不是有效的 Sims 4 存档文件（缺少 DBPF 文件头）', 'This is not a valid Sims 4 save file (no DBPF header)'));
+    const count = dv.getUint32(36, true);
+    let pos = dv.getUint32(64, true);
+    if (!pos) pos = dv.getUint32(40, true);
+    const flags = dv.getUint32(pos, true);
+    let p = pos + 4;
+    let cType = 0, cGroup = 0, cInstEx = 0;
+    if (flags & 1) { cType = dv.getUint32(p, true); p += 4; }
+    if (flags & 2) { cGroup = dv.getUint32(p, true); p += 4; }
+    if (flags & 4) { cInstEx = dv.getUint32(p, true); p += 4; }
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      let type = cType, group = cGroup, instEx = cInstEx;
+      if (!(flags & 1)) { type = dv.getUint32(p, true); p += 4; }
+      if (!(flags & 2)) { group = dv.getUint32(p, true); p += 4; }
+      if (!(flags & 4)) { instEx = dv.getUint32(p, true); p += 4; }
+      const inst = dv.getUint32(p, true); p += 4;
+      const offset = dv.getUint32(p, true); p += 4;
+      let fileSize = dv.getUint32(p, true); p += 4;
+      const memSize = dv.getUint32(p, true); p += 4;
+      let comp = 0;
+      if (fileSize & 0x80000000) {
+        fileSize = fileSize & 0x7fffffff;
+        comp = dv.getUint16(p, true); p += 4;
+      }
+      entries.push({ type, group, instEx, inst, offset, fileSize, memSize, comp });
+    }
+    return entries;
+  }
+
+  // ---------- protobuf (lazy) ----------
+  function varint(buf, pos) {
+    let lo = 0, hi = 0, shift = 0, b;
+    do {
+      b = buf[pos++];
+      if (shift < 28) lo |= (b & 0x7f) << shift;
+      else if (shift === 28) { lo |= (b & 0x0f) << 28; hi |= (b & 0x7f) >> 4; }
+      else hi |= (b & 0x7f) << (shift - 32);
+      shift += 7;
+    } while (b & 0x80 && pos < buf.length);
+    return { lo: lo >>> 0, hi: hi >>> 0, pos };
+  }
+  function parse(buf, start = 0, end = buf.length) {
+    const f = new Map();
+    let pos = start;
+    while (pos < end) {
+      const t = varint(buf, pos); pos = t.pos;
+      const key = t.lo + t.hi * 4294967296;
+      const num = Math.floor(key / 8), wt = key & 7;
+      let e;
+      if (wt === 0) { const v = varint(buf, pos); e = { wt, lo: v.lo, hi: v.hi }; pos = v.pos; }
+      else if (wt === 1) { e = { wt, s: pos }; pos += 8; }
+      else if (wt === 2) { const l = varint(buf, pos); pos = l.pos; const len = l.lo + l.hi * 4294967296; e = { wt, s: pos, e: pos + len }; pos += len; }
+      else if (wt === 5) { e = { wt, s: pos }; pos += 4; }
+      else throw new Error(X('protobuf 解析失败 (wire type ' + wt + ')', 'Could not parse protobuf (wire type ' + wt + ')'));
+      if (pos > end) throw new Error(X('protobuf 数据被截断', 'The protobuf data is cut short'));
+      if (!f.has(num)) f.set(num, []);
+      f.get(num).push(e);
+    }
+    return f;
+  }
+  const first = (m, n) => (m && m.get(n) ? m.get(n)[0] : undefined);
+  const all = (m, n) => (m && m.get(n)) || [];
+  function u64(buf, e) {
+    if (!e) return null;
+    let lo, hi;
+    if (e.wt === 0) { lo = e.lo; hi = e.hi; }
+    else if (e.wt === 1) {
+      lo = (buf[e.s] | buf[e.s + 1] << 8 | buf[e.s + 2] << 16 | buf[e.s + 3] << 24) >>> 0;
+      hi = (buf[e.s + 4] | buf[e.s + 5] << 8 | buf[e.s + 6] << 16 | buf[e.s + 7] << 24) >>> 0;
+    } else if (e.wt === 5) {
+      lo = (buf[e.s] | buf[e.s + 1] << 8 | buf[e.s + 2] << 16 | buf[e.s + 3] << 24) >>> 0; hi = 0;
+    } else return null;
+    return (BigInt(hi) << 32n | BigInt(lo)).toString();
+  }
+  const num = (buf, e) => { const v = u64(buf, e); return v === null ? null : Number(v); };
+  const td = new TextDecoder('utf-8');
+  const str = (buf, e) => (e && e.wt === 2 ? td.decode(buf.subarray(e.s, e.e)) : '');
+  const sub = (buf, e) => (e && e.wt === 2 ? parse(buf, e.s, e.e) : null);
+  const f32 = (buf, e) => (e && e.wt === 5 ? new DataView(buf.buffer, buf.byteOffset + e.s, 4).getFloat32(0, true) : null);
+  function packed(buf, list) {
+    const out = [];
+    for (const e of list) {
+      if (e.wt === 2) { let p = e.s; while (p < e.e) { const v = varint(buf, p); p = v.pos; out.push((BigInt(v.hi) << 32n | BigInt(v.lo)).toString()); } }
+      else { const v = u64(buf, e); if (v) out.push(v); }
+    }
+    return out;
+  }
+  const TICKS_PER_DAY = 1440000; // one game day
+
+  // ---------- inflate ----------
+  async function inflate(bytes) {
+    if (typeof DecompressionStream !== 'undefined') {
+      const fmt = bytes[0] === 0x78 ? 'deflate' : 'deflate-raw';
+      const ds = new DecompressionStream(fmt);
+      const out = new Blob([bytes]).stream().pipeThrough(ds);
+      return new Uint8Array(await new Response(out).arrayBuffer());
+    }
+    const zlib = require('zlib');
+    return new Uint8Array(bytes[0] === 0x78 ? zlib.inflateSync(bytes) : zlib.inflateRawSync(bytes));
+  }
+
+  // RefPack / QFS (Sims "internal" compression 0xFFFF)
+  function refpack(src) {
+    let p = 0;
+    const flags = src[p++];
+    if (src[p++] !== 0xFB) throw new Error(X('RefPack 文件头不正确', 'Bad RefPack header'));
+    const big = flags & 0x80;
+    const rd = (n) => { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + src[p++]; return v; };
+    if (flags & 0x01) rd(big ? 4 : 3);
+    const size = rd(big ? 4 : 3);
+    const out = new Uint8Array(size);
+    let o = 0;
+    while (p < src.length) {
+      const b0 = src[p++];
+      let plain, len = 0, off = 0;
+      if (b0 < 0x80) { const b1 = src[p++]; plain = b0 & 3; len = ((b0 & 0x1C) >> 2) + 3; off = ((b0 & 0x60) << 3) + b1 + 1; }
+      else if (b0 < 0xC0) { const b1 = src[p++], b2 = src[p++]; plain = b1 >> 6; len = (b0 & 0x3F) + 4; off = ((b1 & 0x3F) << 8) + b2 + 1; }
+      else if (b0 < 0xE0) { const b1 = src[p++], b2 = src[p++], b3 = src[p++]; plain = b0 & 3; len = ((b0 & 0x0C) << 6) + b3 + 5; off = ((b0 & 0x10) << 12) + (b1 << 8) + b2 + 1; }
+      else if (b0 < 0xFC) { plain = ((b0 & 0x1F) << 2) + 4; }
+      else { plain = b0 & 3; }
+      for (let i = 0; i < plain; i++) out[o++] = src[p++];
+      for (let i = 0; i < len; i++) { out[o] = out[o - off]; o++; }
+      if (b0 >= 0xFC) break;
+    }
+    return o === size ? out : out.subarray(0, o);
+  }
+
+  async function extractSaveData(file) {
+    const entries = readDbpf(file);
+    const get = async (en) => {
+      const raw = file.subarray(en.offset, en.offset + en.fileSize);
+      if (en.comp === 0x5A42) return inflate(raw);
+      if (en.comp === 0) return raw;
+      if (en.comp === 0xFFFF) return refpack(raw);
+      return null;
+    };
+    const exact = entries.filter(e => e.type === SAVE_TYPE);
+    const tryList = [...exact, ...entries.filter(e => e.type !== SAVE_TYPE).sort((a, b) => b.memSize - a.memSize).slice(0, 5)];
+    for (const en of tryList) {
+      const data = await get(en);
+      if (!data) continue;
+      try { const top = parse(data); if (all(top, 6).length) return { data, top, entries, get }; } catch (e) { /* try next */ }
+    }
+    throw new Error(X('在存档里没有找到小人数据', 'No Sim data found in this save'));
+  }
+
+  // ---------- model ----------
+  const GENDER = { 4096: 'M', 8192: 'F' };
+  const AGE = { 1: '新生儿', 128: '婴儿', 2: '幼儿', 4: '儿童', 8: '青少年', 16: '青年', 32: '成年', 64: '老年' };
+
+  // 种族：前六种在 occult 字段里，各占一位。其余的看小人身上的隐藏特征编号。
+  const OCCULT = [[2, 'alien'], [4, 'vampire'], [8, 'mermaid'], [16, 'witch'], [32, 'werewolf'], [64, 'fairy']];
+  const KIND_TRAIT = { 218444: 'servo', 162668: 'plant', 164296: 'plant', 16851: 'reaper', 175972: 'skeleton', 177810: 'skeleton', 178437: 'skeleton', 187088: 'scarecrow', 381402: 'ghost' };
+  // 各种死因的鬼魂（不算降灵会、冥河之类临时变的）
+  for (const t of [101676, 101679, 101680, 101681, 101682, 101683, 101684, 101685, 101704, 103599, 119951, 137461, 151547, 176264, 181918, 182185, 184951, 186331, 190748, 204157, 214409, 216974, 228335, 234848, 235995, 249747, 250224, 252849, 256353, 258168, 267992, 284363, 284364, 285905, 294292, 343869, 375452, 379066, 385224, 444624, 475485]) KIND_TRAIT[t] = 'ghost';
+  function kindsOf(b, attrs) {
+    const out = new Set();
+    const oc = sub(b, first(attrs, 17)), bits = oc ? num(b, first(oc, 1)) || 0 : 0;
+    for (const [bit, k] of OCCULT) if (bits & bit) out.add(k);
+    const tk = sub(b, first(attrs, 10));
+    for (const e of all(tk, 1)) {
+      if (e.wt !== 2) { const k = KIND_TRAIT[num(b, e)]; if (k) out.add(k); continue; }
+      for (let p = e.s; p < e.e;) { const v = varint(b, p); p = v.pos; const k = !v.hi && KIND_TRAIT[v.lo]; if (k) out.add(k); }
+    }
+    return [...out];
+  }
+
+  async function load(fileBytes, log = () => {}) {
+    log(X('正在读取存档结构…', 'Reading save structure…'));
+    const { data: b, top, entries, get } = await extractSaveData(fileBytes);
+    log(X('正在解析小人…', 'Reading Sims…'));
+    const sims = new Map();     // id -> sim
+    const households = new Map();
+    for (const he of all(top, 5)) {
+      const h = sub(b, he);
+      households.set(u64(b, first(h, 2)), str(b, first(h, 3)));
+    }
+    for (const se of all(top, 6)) {
+      const s = sub(b, se);
+      const id = u64(b, first(s, 1));
+      if (!id) continue;
+      const attrs = sub(b, first(s, 30)) || sub(b, first(s, 17));
+      const sim = {
+        id,
+        first: str(b, first(s, 5)),
+        last: str(b, first(s, 6)),
+        sex: GENDER[num(b, first(s, 7))] || 'U',
+        age: AGE[num(b, first(s, 8))] || '',
+        householdId: u64(b, first(s, 4)),
+        household: str(b, first(s, 22)),
+        spouse: u64(b, first(s, 15)),
+        fiance: u64(b, first(s, 68)),
+        species: num(b, first(s, 60)) || 1,
+        dead: false, deathType: 0, kinds: [], deathDay: null,
+        ageProgress: f32(b, first(s, 13)), aspiration: u64(b, first(s, 34)), careers: [], traits: [], skills: 0,
+        rel: {},   // relation_type -> sim id
+        inSave: true,
+      };
+      if (!sim.household && sim.householdId) sim.household = households.get(sim.householdId) || '';
+      if (sim.spouse === '0') sim.spouse = null;
+      if (sim.fiance === '0') sim.fiance = null;
+      if (attrs) {
+        const death = sub(b, first(attrs, 7));
+        if (death) {
+          sim.deathType = num(b, first(death, 1)) || 0; sim.dead = sim.deathType > 0;
+          const dt = num(b, first(death, 2)); if (sim.dead && dt) sim.deathDay = dt / TICKS_PER_DAY;
+        }
+        try {
+          const car = sub(b, first(attrs, 12));
+          for (const ce of all(car, 1)) { const c = sub(b, ce); sim.careers.push({ id: u64(b, first(c, 1)), level: (num(b, first(c, 4)) || num(b, first(c, 3)) || 0) }); }
+          const tk = sub(b, first(attrs, 10)); if (tk) sim.traits = packed(b, all(tk, 1));
+          const sk = sub(b, first(attrs, 13)); if (sk) sim.skills = all(sk, 1).length;
+        } catch (e) { /* extra details are optional */ }
+        try { sim.kinds = kindsOf(b, attrs); } catch (e) { /* 读不出种族就当人类 */ }
+        const gen = sub(b, first(attrs, 14));
+        for (const fe of all(gen, 1)) {
+          const fr = sub(b, fe);
+          const t = num(b, first(fr, 1)) || 0;
+          const rid = u64(b, first(fr, 2));
+          if (rid && rid !== '0') sim.rel[t] = rid;
+        }
+      }
+      sims.set(id, sim);
+    }
+
+    // relgraph: keeps names of sims removed from the save
+    log(X('正在读取家族关系图…', 'Reading family links…'));
+    const graph = { nodes: new Map(), edges: [] };
+    const rg = sub(b, first(top, 16));
+    if (rg) {
+      let gd = rg;
+      const f1 = all(rg, 1);
+      if (f1.length === 1 && f1[0].wt === 2) {
+        try { const inner = sub(b, f1[0]); const g1 = all(inner, 1); if (g1.length && g1[0].wt === 2) gd = inner; } catch (e) { /* not a wrapper */ }
+      }
+      for (const ne of all(gd, 1)) {
+        let n; try { n = sub(b, ne); } catch (e) { continue; }
+        const nodeId = u64(b, first(n, 1)); const sid = u64(b, first(n, 2));
+        if (!nodeId || !sid) continue;
+        graph.nodes.set(nodeId, { simId: sid, first: str(b, first(n, 4)), last: str(b, first(n, 5)), genus: num(b, first(n, 3)) });
+        for (const ee of all(n, 6)) {
+          const ed = sub(b, ee);
+          graph.edges.push({ from: nodeId, to: u64(b, first(ed, 1)), data: u64(b, first(ed, 2)) });
+        }
+      }
+    }
+    // family tree service (game update of Feb 2026): save_slot > gameplay_data > 62 > 1 > nodes
+    const ftree = [];
+    try {
+      const slot = sub(b, first(top, 2));
+      const gp = slot && sub(b, first(slot, 8));
+      const svc = gp && sub(b, first(gp, 62));
+      const gr = svc && sub(b, first(svc, 1));
+      for (const ne of all(gr, 1)) {
+        const n = sub(b, ne);
+        const node = { id: u64(b, first(n, 1)), first: str(b, first(n, 2)), last: str(b, first(n, 3)),
+          sex: GENDER[num(b, first(n, 8))] || 'U', unknown: num(b, first(n, 9)) === 1, edges: [] };
+        if (!node.id) continue;
+        for (const ee of all(n, 4)) { const e = sub(b, ee); node.edges.push({ to: u64(b, first(e, 2)), t: num(b, first(e, 3)) || 0 }); }
+        ftree.push(node);
+      }
+    } catch (e) { /* older saves have no family tree service */ }
+    const model = build(sims, graph, log, ftree);
+    try {
+      const slot = sub(b, first(top, 2)), gpd = slot && sub(b, first(slot, 8));
+      model.meta = { guid: u64(b, first(top, 1)), day: (num(b, first(gpd, 1)) || 0) / TICKS_PER_DAY, slotName: str(b, first(slot, 9)) };
+    } catch (e) { model.meta = { guid: null, day: 0 }; }
+    try { model.world = await loadWorld(b, top, entries, get, sims, log); } catch (e) { console.warn('world', e); model.world = null; }
+    return model;
+  }
+
+  const VENUE = { 28614: '住宅', 16869: '酒吧', 16870: '夜店', 16873: '健身房', 16874: '图书馆', 16875: '酒廊', 16876: '博物馆',
+    25847: '公园', 103675: '出租度假屋', 107453: '公园', 105157: '零售店', 122247: '咖啡馆', 109774: '警察局', 110576: '医院',
+    107487: '科学实验室', 158847: '兽医诊所', 173833: '出租度假屋', 205126: '海滩', 208182: '学生宿舍', 278305: '高中' };
+  async function loadWorld(b, top, entries, get, sims, log) {
+    log && log(X('正在读取城镇和用地…', 'Reading towns and lots…'));
+    const towns = new Map();
+    const venueOf = new Map();
+    for (const ne of all(top, 4)) {
+      const n = sub(b, ne);
+      const id = u64(b, first(n, 1));
+      towns.set(id, { id, name: str(b, first(n, 3)) || '(未命名)' });
+      for (const le of all(n, 5)) { const l = sub(b, le); venueOf.set(u64(b, first(l, 2)), num(b, first(l, 7))); }
+    }
+    const households = new Map();
+    for (const he of all(top, 5)) {
+      const h = sub(b, he);
+      const id = u64(b, first(h, 2));
+      households.set(id, { id, name: str(b, first(h, 3)), money: num(b, first(h, 5)) || 0, home: u64(b, first(h, 4)),
+        desc: str(b, first(h, 18)), hidden: num(b, first(h, 26)) === 1, player: num(b, first(h, 31)) === 1, members: [] });
+    }
+    for (const s of sims.values()) { const h = households.get(s.householdId); if (h) h.members.push(s.id); }
+    // furniture per zone (resource type 6 = ZoneObjectData, instance = zone id)
+    const objs = new Map();
+    const zoneRes = entries.filter(e => e.type === 6);
+    let k = 0;
+    for (const en of zoneRes) {
+      const zid = (BigInt(en.instEx) << 32n | BigInt(en.inst)).toString();
+      try {
+        const zd = await get(en);
+        if (!zd || zd.length < 16) { objs.set(zid, { n: 0, cost: 0 }); continue; }
+        const z = parse(zd);
+        const list = all(sub(zd, first(z, 3)), 1);
+        let cost = 0;
+        for (const oe of list) { const o = parse(zd, oe.s, oe.e); cost += num(zd, first(o, 13)) || 0; }
+        objs.set(zid, { n: list.length, cost });
+      } catch (e) { /* skip unreadable lot */ }
+      if (++k % 60 === 0) { log && log(X('正在读取用地家具… ' + k + '/' + zoneRes.length, 'Reading lot objects… ' + k + '/' + zoneRes.length)); await new Promise(r => setTimeout(r, 0)); }
+    }
+    const lots = [];
+    for (const ze of all(top, 7)) {
+      const z = sub(b, ze);
+      const id = u64(b, first(z, 1));
+      const hid = u64(b, first(z, 6));
+      const o = objs.get(id);
+      const venue = venueOf.get(id);
+      const lot = { id, name: str(b, first(z, 2)) || '(未命名)', town: u64(b, first(z, 10)), household: hid && households.has(hid) ? hid : null,
+        beds: num(b, first(z, 16)) || 0, baths: num(b, first(z, 17)) || 0, desc: str(b, first(z, 14)),
+        venue, venueName: VENUE[venue] || (venue ? '其他' : ''), objs: o ? o.n : null, cost: o ? o.cost : null };
+      lot.residential = venue === 28614;
+      lot.apartment = lot.objs === 0 && lot.beds > 0;
+      lot.emptyLand = !lot.apartment && lot.beds === 0 && lot.baths === 0 && (lot.objs || 0) <= 20;
+      lot.sparse = !lot.apartment && !lot.emptyLand && lot.beds > 0 && (lot.objs || 0) < 40;
+      lots.push(lot);
+    }
+    for (const t of towns.values()) t.lots = lots.filter(l => l.town === t.id);
+    return { towns, households, lots };
+  }
+
+  function build(sims, graph, log, ftree = []) {
+    const people = new Map(sims);
+    const placeholder = (id, extra = {}) => {
+      if (!people.has(id)) people.set(id, Object.assign({ id, first: '', last: '', sex: 'U', age: '', dead: false, rel: {}, inSave: false, species: 1, household: '' }, extra));
+      return people.get(id);
+    };
+    // names of removed sims from relgraph
+    const graphNameBySim = new Map();
+    for (const n of graph.nodes.values()) graphNameBySim.set(n.simId, n);
+
+    // parents
+    const parents = new Map(); // child -> {M, F}
+    const setParent = (child, pid, role) => {
+      if (!pid || pid === child) return;
+      const p = parents.get(child) || {}; if (!p[role]) p[role] = pid; parents.set(child, p);
+    };
+    for (const s of sims.values()) {
+      setParent(s.id, s.rel[0], 'M'); setParent(s.id, s.rel[1], 'F');
+    }
+    // grandparents attach to parents that are not in the save
+    for (const s of sims.values()) {
+      const m = s.rel[0], f = s.rel[1];
+      if (m && !sims.has(m)) { setParent(m, s.rel[2], 'M'); setParent(m, s.rel[3], 'F'); }
+      if (f && !sims.has(f)) { setParent(f, s.rel[4], 'M'); setParent(f, s.rel[5], 'F'); }
+    }
+    // spouses
+    const spouses = new Set();
+    const addSpouse = (a, c) => { if (a && c && a !== c) spouses.add(a < c ? a + '|' + c : c + '|' + a); };
+    for (const s of sims.values()) if (s.spouse) addSpouse(s.id, s.spouse);
+
+    // family tree service edges: 1 parent of, 2 child of, 4 spouse, 8/16 former spouse
+    const exSpouses = new Set();
+    const ftNode = new Map(ftree.map(n => [n.id, n]));
+    let ftAdded = 0;
+    const sexOf = (id) => (sims.get(id) || ftNode.get(id) || {}).sex;
+    const addParentBySex = (child, par) => {
+      const cur = parents.get(child) || {};
+      if (cur.M === par || cur.F === par) return;
+      const sx = sexOf(par);
+      let role = sx === 'F' ? 'M' : sx === 'M' ? 'F' : (!cur.M ? 'M' : 'F');
+      if (cur[role]) role = role === 'M' ? 'F' : 'M';
+      if (cur[role]) return;
+      setParent(child, par, role); ftAdded++;
+    };
+    for (const n of ftree) for (const e of n.edges) {
+      if (!e.to || e.to === n.id) continue;
+      if (e.t & 1) addParentBySex(e.to, n.id);
+      if (e.t & 2) addParentBySex(n.id, e.to);
+      const k = n.id < e.to ? n.id + '|' + e.to : e.to + '|' + n.id;
+      if (e.t & 4) { if (!spouses.has(k)) ftAdded++; spouses.add(k); }
+      else if (e.t & (8 | 16)) exSpouses.add(k);
+    }
+    for (const k of spouses) exSpouses.delete(k);
+    if (ftree.length) log && log(X('家族树补充了 ' + ftAdded + ' 条关系', 'Links added from the family tree: ' + ftAdded));
+
+    // learn relgraph edge meaning from sims we already know, then apply to removed sims
+    const learned = {};
+    if (graph.edges.length) {
+      const nodeSim = (nid) => (graph.nodes.get(nid) || {}).simId;
+      const isParent = (p, c) => { const x = parents.get(c); return !!x && (x.M === p || x.F === p); };
+      const stats = {};
+      for (const e of graph.edges) {
+        const a = nodeSim(e.from), c = nodeSim(e.to);
+        if (!a || !c || !sims.has(a) || !sims.has(c)) continue;
+        const st = stats[e.data] || (stats[e.data] = { parentOf: 0, childOf: 0, spouse: 0, n: 0 });
+        st.n++;
+        if (isParent(a, c)) st.parentOf++;
+        if (isParent(c, a)) st.childOf++;
+        if (spouses.has(a < c ? a + '|' + c : c + '|' + a)) st.spouse++;
+      }
+      for (const [k, st] of Object.entries(stats)) {
+        for (const r of ['parentOf', 'childOf', 'spouse']) if (st.n >= 2 && st[r] / st.n >= 0.8) learned[k] = r;
+      }
+      let added = 0;
+      for (const e of graph.edges) {
+        const r = learned[e.data]; if (!r) continue;
+        const a = nodeSim(e.from), c = nodeSim(e.to); if (!a || !c) continue;
+        if (sims.has(a) && sims.has(c)) continue;
+        const before = parents.size + spouses.size;
+        if (r === 'spouse') addSpouse(a, c);
+        else {
+          const [par, ch] = r === 'parentOf' ? [a, c] : [c, a];
+          const pn = people.get(par) || graphNameBySim.get(par);
+          const sex = pn && pn.sex;
+          const cur = parents.get(ch) || {};
+          if (cur.M === par || cur.F === par) continue;
+          if (sex === 'F' || (!sex && !cur.M)) setParent(ch, par, cur.M ? 'F' : 'M');
+          else setParent(ch, par, cur.F ? 'M' : 'F');
+        }
+        if (parents.size + spouses.size > before) added++;
+      }
+      log && log(X('关系图补充了 ' + added + ' 条关系', 'Links added from the relationship graph: ' + added));
+    }
+
+    // placeholders for everyone referenced but missing
+    const ensure = (id, sexHint) => {
+      const p = placeholder(id);
+      if (!p.inSave) {
+        const g = graphNameBySim.get(id) || ftNode.get(id);
+        if (g && !p.first && g.first) { p.first = g.first; p.last = g.last; p.removed = true; }
+        if (g && g.sex && g.sex !== 'U' && p.sex === 'U') p.sex = g.sex;
+        if (p.sex === 'U' && sexHint) p.sex = sexHint;
+      }
+    };
+    for (const [c, p] of parents) { ensure(c); if (p.M) ensure(p.M, 'F'); if (p.F) ensure(p.F, 'M'); }
+    for (const k of [...spouses, ...exSpouses]) { const [a, c] = k.split('|'); ensure(a); ensure(c); }
+    // mother/father slots: fix by sex when the game stored them oddly
+    for (const [c, p] of parents) {
+      const m = p.M && people.get(p.M), f = p.F && people.get(p.F);
+      if (m && m.sex === 'M' && (!f || f.sex !== 'M')) { parents.set(c, { M: p.F, F: p.M }); }
+    }
+    return { people, parents, spouses, exSpouses, learned, graphNodes: graph.nodes.size, graphEdges: graph.edges.length };
+  }
+
+  // ---------- selection ----------
+  function components(model, ids) {
+    const adj = new Map(); const link = (a, c) => { if (!ids.has(a) || !ids.has(c)) return; (adj.get(a) || adj.set(a, []).get(a)).push(c); (adj.get(c) || adj.set(c, []).get(c)).push(a); };
+    for (const [c, p] of model.parents) { if (p.M) link(c, p.M); if (p.F) link(c, p.F); }
+    for (const k of [...model.spouses, ...(model.exSpouses || [])]) { const [a, c] = k.split('|'); link(a, c); }
+    const comp = new Map(); let n = 0;
+    for (const id of ids) {
+      if (comp.has(id)) continue;
+      const stack = [id]; comp.set(id, n);
+      while (stack.length) { const x = stack.pop(); for (const y of adj.get(x) || []) if (!comp.has(y)) { comp.set(y, n); stack.push(y); } }
+      n++;
+    }
+    return { comp, adj };
+  }
+
+  function select(model, opts) {
+    const ids = new Set();
+    for (const p of model.people.values()) {
+      if (!opts.pets && p.species && p.species !== 1) continue;
+      if (!opts.removed && !p.inSave) continue;
+      ids.add(p.id);
+    }
+    const { comp, adj } = components(model, ids);
+    let keep;
+    if (opts.rootId) { const c = comp.get(opts.rootId); keep = new Set([...ids].filter(i => comp.get(i) === c)); }
+    else if (opts.scope === 'all') keep = ids;
+    else keep = new Set([...ids].filter(i => (adj.get(i) || []).length > 0));
+    return keep;
+  }
+
+  // ---------- GEDCOM ----------
+  function gedcom(model, keep, meta = {}) {
+    const P = model.people;
+    const iid = new Map(); let i = 0;
+    const sorted = [...keep].sort((a, b) => {
+      const x = P.get(a), y = P.get(b);
+      return (x.last || '~').localeCompare(y.last || '~') || (x.first || '~').localeCompare(y.first || '~');
+    });
+    for (const id of sorted) iid.set(id, '@I' + (++i) + '@');
+    const fams = new Map(); // key -> {h, w, kids:[], marr}
+    const famKey = (a, c) => [a || '', c || ''].sort().join('|');
+    const getFam = (a, c) => { const k = famKey(a, c); if (!fams.has(k)) fams.set(k, { a, c, kids: [], marr: false }); return fams.get(k); };
+    for (const [c, p] of model.parents) {
+      if (!keep.has(c)) continue;
+      const m = keep.has(p.M) ? p.M : null, f = keep.has(p.F) ? p.F : null;
+      if (!m && !f) continue;
+      getFam(m, f).kids.push(c);
+    }
+    for (const k of model.spouses) {
+      const [a, c] = k.split('|'); if (!keep.has(a) || !keep.has(c)) continue;
+      getFam(a, c).marr = true;
+    }
+    for (const k of model.exSpouses || []) {
+      const [a, c] = k.split('|'); if (!keep.has(a) || !keep.has(c)) continue;
+      const f = getFam(a, c); if (!f.marr) { f.marr = true; f.ex = true; }
+    }
+    const fid = new Map(); let j = 0; const famc = new Map(), fams_ = new Map();
+    const push = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
+    for (const [k, f] of fams) {
+      const id = '@F' + (++j) + '@'; fid.set(k, id);
+      for (const x of [f.a, f.c]) if (x) push(fams_, x, id);
+      for (const kid of f.kids) push(famc, kid, id);
+    }
+    const esc = s => (s || '').replace(/[\r\n]+/g, ' ').replace(/@/g, '@@').replace(/\//g, '');
+    const L = [];
+    L.push('0 HEAD', '1 SOUR SIMS4GED', '2 NAME Sims 4 GEDCOM Export', '2 VERS 1.0', '1 DATE ' + gedDate(new Date()),
+      '1 GEDC', '2 VERS 5.5.1', '2 FORM LINEAGE-LINKED', '1 CHAR UTF-8', '1 SUBM @U1@');
+    if (meta.file) L.push('1 FILE ' + esc(meta.file));
+    L.push('0 @U1@ SUBM', '1 NAME Sims 4 GEDCOM Export');
+    for (const id of sorted) {
+      const p = P.get(id);
+      const given = esc(p.first) || (p.inSave ? '' : X('未知', 'Unknown'));
+      L.push('0 ' + iid.get(id) + ' INDI');
+      L.push('1 NAME ' + given + ' /' + esc(p.last) + '/');
+      if (given) L.push('2 GIVN ' + given);
+      if (p.last) L.push('2 SURN ' + esc(p.last));
+      L.push('1 SEX ' + (p.sex || 'U'));
+      if (p.dead) L.push('1 DEAT Y');
+      const notes = [];
+      if (p.age) notes.push(X('年龄段: ', 'Life stage: ') + tr(p.age));
+      if (kindText(p)) notes.push(X('种族: ', 'Type: ') + kindText(p));
+      if (p.household) notes.push(X('家庭: ', 'Household: ') + esc(p.household));
+      if (p.species && p.species !== 1) notes.push(X('宠物', 'Pet'));
+      if (p.legacyNote) notes.push(p.legacyNote);
+      if (p.lifeNote) notes.push(...p.lifeNote.split('\n'));
+      if (!p.inSave && p.archived) notes.push(X('已被游戏从存档中清除，资料来自家族档案', 'Removed from the save by the game. Details kept in the family archive'));
+      else if (!p.inSave) notes.push(X(p.removed ? '已被游戏从存档中清除，名字来自关系图' : '已被游戏从存档中清除', p.removed ? 'Removed from the save by the game. Name taken from the relationship graph' : 'Removed from the save by the game'));
+      notes.push('Sim ID: ' + id);
+      L.push('1 NOTE ' + notes[0]);
+      for (const n of notes.slice(1)) L.push('2 CONT ' + n);
+      for (const f of famc.get(id) || []) L.push('1 FAMC ' + f);
+      for (const f of fams_.get(id) || []) L.push('1 FAMS ' + f);
+    }
+    for (const [k, f] of fams) {
+      L.push('0 ' + fid.get(k) + ' FAM');
+      let h = f.a, w = f.c;
+      const sa = h && P.get(h).sex, sc = w && P.get(w).sex;
+      if (sa === 'F' || sc === 'M') [h, w] = [w, h];
+      if (!h && w && P.get(w).sex === 'M') [h, w] = [w, h];
+      if (!w && h && P.get(h).sex === 'F') [h, w] = [w, h];
+      if (h) L.push('1 HUSB ' + iid.get(h));
+      if (w) L.push('1 WIFE ' + iid.get(w));
+      if (f.marr) L.push('1 MARR Y');
+      if (f.ex) L.push('1 NOTE ' + X('前配偶（已离婚或丧偶）', 'Former spouse (divorced or widowed)'));
+      for (const kid of f.kids) L.push('1 CHIL ' + iid.get(kid));
+    }
+    L.push('0 TRLR');
+    return '﻿' + L.join('\r\n') + '\r\n';
+  }
+  function gedDate(d) {
+    const M = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+    return d.getDate() + ' ' + M[d.getMonth()] + ' ' + d.getFullYear();
+  }
+
+  return { load, select, gedcom, components, _parse: parse };
+})();
+// ===== Family archive: merges many saves over time, never deletes anyone =====
+const S4A = (() => {
+  const STAGES = ['新生儿', '婴儿', '幼儿', '儿童', '青少年', '青年', '成年', '老年'];
+  const empty = () => ({ version: 1, saves: {}, sims: {}, idIndex: {}, labels: {}, genNotes: {}, founder: null, heirs: {}, updated: 0 });
+  const maxDay = (A) => Object.values(A.saves).reduce((m, s) => Math.max(m, s.offset + s.lastLocal), 0);
+
+  // merge one loaded save (S4G model) into archive A
+  function merge(A, model, fileName, opts = {}) {
+    const meta = model.meta || {};
+    const guid = meta.guid || ('file:' + fileName);
+    let sv = A.saves[guid];
+    const isNewSave = !sv;
+    if (!sv) {
+      sv = A.saves[guid] = { guid, name: meta.slotName || fileName, file: fileName, offset: maxDay(A), firstLocal: meta.day, lastLocal: meta.day, loads: 0 };
+    }
+    sv.firstLocal = Math.min(sv.firstLocal, meta.day); sv.lastLocal = Math.max(sv.lastLocal, meta.day);
+    sv.loads++; sv.file = fileName; if (meta.slotName) sv.name = meta.slotName;
+    const G = (local) => (local == null ? null : sv.offset + local);
+    const now = G(meta.day);
+    const stats = { added: 0, updated: 0, linked: 0, restoredNames: 0 };
+
+    // which archive keys are already used by sims in this save (avoid double linking)
+    const usedKeys = new Set();
+    const keyOf = new Map(); // sim id in save -> archive key
+    for (const p of model.people.values()) { const k = A.idIndex[p.id]; if (k) { keyOf.set(p.id, k); usedKeys.add(k); } }
+    // link sims that moved to a new save through the library, only those the player confirmed
+    for (const [simId, k] of Object.entries(opts.links || {})) {
+      if (!k || !A.sims[k] || keyOf.has(simId) || usedKeys.has(k)) continue;
+      keyOf.set(simId, k); usedKeys.add(k); A.idIndex[simId] = k; A.sims[k].ids.push(simId); stats.linked++;
+    }
+    const rec = (p) => {
+      let k = keyOf.get(p.id);
+      if (!k) {
+        k = p.id; keyOf.set(p.id, k); A.idIndex[p.id] = k;
+        A.sims[k] = { key: k, ids: [p.id], first: '', last: '', sex: 'U', saves: [], stageStart: {}, note: '' };
+        stats.added++;
+      }
+      return A.sims[k];
+    };
+
+    for (const p of model.people.values()) {
+      const r = rec(p);
+      if (!r.saves.includes(guid)) r.saves.push(guid);
+      if (p.sex && p.sex !== 'U') r.sex = p.sex;
+      if (p.first && !r.first) { r.first = p.first; r.last = p.last; if (!p.inSave) stats.restoredNames++; }
+      if (!p.inSave) { if (r.lastSeen == null) r.culled = true; continue; }
+      // newer snapshot wins for changing facts
+      const newer = r.lastSeen == null || now >= r.lastSeen;
+      r.firstSeen = r.firstSeen == null ? now : Math.min(r.firstSeen, now);
+      if (newer) {
+        r.lastSeen = now; r.lastSave = guid; r.culled = false;
+        if (p.first) { r.first = p.first; r.last = p.last; }
+        Object.assign(r, { age: p.age, species: p.species, household: p.household || r.household || '',
+          careers: p.careers, aspiration: p.aspiration, traits: p.traits, skills: p.skills, kinds: p.kinds });
+      }
+      if (newer) {
+        r.dead = !!p.dead; r.deathType = p.dead ? p.deathType : 0;
+        r.deathDay = p.dead && p.deathDay != null ? G(p.deathDay) : (p.dead ? r.deathDay : null);
+      } else if (p.dead && !r.dead) { r.dead = true; r.deathType = p.deathType; if (p.deathDay != null) r.deathDay = G(p.deathDay); }
+      // life stage start = now - days spent in this stage
+      if (p.age && p.ageProgress != null && !p.dead) {
+        const start = now - p.ageProgress;
+        r.stageStart[p.age] = start;
+        // keep life stages in order: drop records that no longer fit (e.g. after a restart)
+        const i = STAGES.indexOf(p.age);
+        for (const st of Object.keys(r.stageStart)) {
+          const j = STAGES.indexOf(st);
+          if ((j > i && r.stageStart[st] <= start) || (j < i && r.stageStart[st] >= start)) delete r.stageStart[st];
+        }
+      }
+      stats.updated++;
+    }
+    // relationships, mapped to archive keys
+    const K = (id) => (id ? (keyOf.get(id) || A.idIndex[id] || null) : null);
+    for (const [c, pr] of model.parents) {
+      const r = A.sims[K(c)]; if (!r) continue;
+      r.parents = r.parents || {};
+      const m = K(pr.M), f = K(pr.F);
+      if (m && !r.parents.M) r.parents.M = m;
+      if (f && !r.parents.F) r.parents.F = f;
+    }
+    const pair = (set, a, b) => { a = K(a); b = K(b); if (!a || !b || a === b) return; const ra = A.sims[a], rb = A.sims[b]; for (const [x, y] of [[ra, b], [rb, a]]) { x[set] = x[set] || []; if (!x[set].includes(y)) x[set].push(y); } };
+    for (const k of model.spouses) { const [a, b] = k.split('|'); pair('spouses', a, b); }
+    for (const k of model.exSpouses || []) { const [a, b] = k.split('|'); pair('exSpouses', a, b); }
+    // someone who was a spouse and is now an ex: keep only as ex
+    for (const r of Object.values(A.sims)) if (r.exSpouses && r.spouses) r.spouses = r.spouses.filter(x => !r.exSpouses.includes(x));
+    A.updated = Date.now();
+    return { guid, isNewSave, now, stats };
+  }
+
+  // sims in a save that is new to the archive, who may be the same person as someone archived
+  function linkCandidates(A, model) {
+    const guid = (model.meta && model.meta.guid) || null;
+    if (!Object.keys(A.saves).length || (guid && A.saves[guid])) return [];
+    const byName = new Map();
+    for (const [k, r] of Object.entries(A.sims)) {
+      if (!r.first) continue;
+      const nk = r.first + '|' + r.last + '|' + r.sex;
+      byName.set(nk, byName.has(nk) ? null : k);
+    }
+    const played = new Set();
+    if (model.world) for (const h of model.world.households.values()) if (h.player) h.members.forEach(m => played.add(m));
+    const out = [];
+    for (const p of model.people.values()) {
+      if (!p.inSave || !p.first || A.idIndex[p.id]) continue;
+      const k = byName.get(p.first + '|' + p.last + '|' + p.sex);
+      if (k) out.push({ simId: p.id, key: k, name: (p.first + ' ' + p.last).trim(), age: p.age, oldAge: A.sims[k].age, played: played.has(p.id) });
+    }
+    return out;
+  }
+
+  const birthDay = (r) => {
+    if (r.manualBirth != null && r.manualBirth !== '') return { day: +r.manualBirth, exact: true, manual: true };
+    for (const st of ['新生儿', '婴儿']) if (r.stageStart && r.stageStart[st] != null) return { day: r.stageStart[st], exact: true };
+    return null;
+  };
+  const deathDay = (r) => (r.manualDeath != null && r.manualDeath !== '' ? +r.manualDeath : r.deathDay);
+
+  // build an S4G-shaped model from the archive, so every view can use it
+  function toModel(A, current) {
+    const people = new Map(), parents = new Map(), spouses = new Set(), exSpouses = new Set();
+    const present = new Map(); // archive key -> current sim
+    if (current) for (const p of current.people.values()) { const k = A.idIndex[p.id]; if (k && p.inSave) present.set(k, p); }
+    for (const [k, r] of Object.entries(A.sims)) {
+      const cur = present.get(k);
+      people.set(k, Object.assign({}, cur || {}, {
+        id: k, first: r.first, last: r.last, sex: r.sex || 'U', age: r.age || (cur && cur.age) || '',
+        dead: !!r.dead || (r.manualDeath != null && r.manualDeath !== ''), inSave: !!cur, archived: !cur && r.lastSeen != null,
+        removed: !cur && !!r.first, species: r.species || 1, household: (cur && cur.household) || r.household || '',
+        householdId: cur ? cur.householdId : null, fiance: cur && cur.fiance ? A.idIndex[cur.fiance] || null : null, rec: r,
+        lifeNote: lifeNote(r), kinds: (cur && cur.kinds) || r.kinds || [],
+      }));
+      if (r.parents && (r.parents.M || r.parents.F)) parents.set(k, { M: r.parents.M, F: r.parents.F });
+      for (const s of r.spouses || []) spouses.add(k < s ? k + '|' + s : s + '|' + k);
+      for (const s of r.exSpouses || []) exSpouses.add(k < s ? k + '|' + s : s + '|' + k);
+    }
+    // same mother/father fix as the single-save model
+    for (const [c, p] of parents) {
+      const m = p.M && people.get(p.M), f = p.F && people.get(p.F);
+      if (m && m.sex === 'M' && (!f || f.sex !== 'M')) parents.set(c, { M: p.F, F: p.M });
+    }
+    let world = null;
+    if (current && current.world) {
+      const w = current.world;
+      const households = new Map();
+      for (const [id, h] of w.households) households.set(id, Object.assign({}, h, { members: h.members.map(m => A.idIndex[m] || m) }));
+      world = Object.assign({}, w, { households });
+    }
+    return { people, parents, spouses, exSpouses, world, meta: current && current.meta, archive: A };
+  }
+
+  function lifeNote(r) {
+    const out = []; const b = birthDay(r), d = deathDay(r);
+    if (b) out.push(X('出生: 游戏第 ', 'Born: game day ') + (Math.floor(b.day) + 1) + X(' 天', ''));
+    if (d != null) out.push(X('去世: 游戏第 ', 'Died: game day ') + (Math.floor(d) + 1) + X(' 天', ''));
+    if (r.note) out.push(X('说明: ', 'Note: ') + r.note.replace(/[\r\n]+/g, ' '));
+    return out.join('\n');
+  }
+  const fmtDay = (d) => (d == null ? '' : X(`第 ${Math.floor(d) + 1} 天`, `day ${Math.floor(d) + 1}`));
+  const fmtYear = (d) => (d == null ? '' : X(`第 ${Math.floor(d / 28) + 1} 年`, `year ${Math.floor(d / 28) + 1}`));
+
+  return { empty, merge, linkCandidates, toModel, birthDay, deathDay, maxDay, fmtDay, fmtYear, STAGES };
+})();
+
+
+
+
+</script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  let model = null, fileName = '', rootId = null, doneMsg = null;
+  const status = (msg, err) => { $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); };
+  const nameOf = (p) => p ? ((p.first || '') + ' ' + (p.last || '')).trim() || (p.inSave ? (p.household ? X('(' + p.household + '家，名字未存档)', '(' + p.household + ' household, name not saved)') : X('(名字未存档)', '(name not saved)')) : X('未知', 'Unknown')) : '';
+  const KIND = { human: '人类', alien: '外星人', vampire: '吸血鬼', mermaid: '人鱼', witch: '法师', werewolf: '狼人', fairy: '仙子', ghost: '鬼魂', servo: '机器人', plant: '植物人', reaper: '死神', skeleton: '骷髅', scarecrow: '稻草人' };
+  const kindText = (p) => (p.kinds || []).map(k => tr(KIND[k])).join(X('、', ', '));
+  window.kindText = kindText; // the GEDCOM writer in S4G uses it
+  const kindCell = (p) => p.kinds && p.kinds.length ? `<span class="chip green">${esc(kindText(p))}</span>` : !p.species || p.species === 1 ? tr('人类') : '';
+  const sexLabel = { get M() { return tr('男'); }, get F() { return tr('女'); }, U: '' };
+
+  $('drop').onclick = () => $('file').click();
+  $('file').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) handleMany(fs); };
+  ['dragover', 'dragenter'].forEach(t => $('loader').addEventListener(t, (e) => { e.preventDefault(); $('drop').classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(t => $('loader').addEventListener(t, (e) => { e.preventDefault(); $('drop').classList.remove('over'); }));
+  $('loader').addEventListener('drop', (e) => e.dataTransfer.files.length && handleMany([...e.dataTransfer.files]));
+
+  let raw = null, archive = S4A.empty();
+  async function handleMany(files) {
+    files.sort((a, b) => a.lastModified - b.lastModified); // oldest first, so time runs forward
+    for (let i = 0; i < files.length; i++) {
+      const ok = await handle(files[i], files.length > 1 ? ` (${i + 1}/${files.length})` : '', i < files.length - 1);
+      if (!ok) break;
+    }
+  }
+  async function handle(file, tag = '', skipShow = false) {
+    fileName = file.name.replace(/\.[^.]+$/, '');
+    $('result').classList.add('hidden');
+    status(X('正在读取 ' + file.name + tag + '…', 'Reading ' + file.name + tag + '…'));
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      raw = await S4G.load(buf, (m) => status(m + tag));
+      const cands = S4A.linkCandidates(archive, raw);
+      const links = cands.length ? await reviewLinks(cands) : {};
+      const res = S4A.merge(archive, raw, file.name, { links });
+      await saveArchive(); renderArchive();
+      if (skipShow) return true;
+      model = S4A.toModel(archive, raw);
+      rootId = null; $('chosen').innerHTML = '';
+      showStats();
+      refresh();
+      $('result').classList.remove('hidden');
+      $('loader').classList.add('done');
+      clearTrail();
+      indexModel(); computeGens(); zoom = 1; focusId = (archive.founder && model.people.has(archive.founder)) ? archive.founder : pickDefaultFocus(); initWorld(); initSims(); showTab(archive.founder ? 'legacy' : 'tree');
+      const st = res.stats;
+      doneMsg = () => X('读取完成：', 'Loaded: ') + file.name + X(`。档案新增 ${st.added} 人` + (st.linked ? `，合并 ${st.linked} 人` : ''), `. ${st.added} added to the archive` + (st.linked ? `, ${st.linked} merged` : ''));
+      status(doneMsg());
+      track('save-load', '存档查看器：读取存档');
+      return true;
+    } catch (err) {
+      console.error(err);
+      $('loader').classList.remove('done');
+      status(X('读取失败：' + err.message, 'Could not read the file: ' + err.message), true);
+      return false;
+    }
+  }
+
+  // ask which Sims in a new save are the same people as in the archive
+  function reviewLinks(cands) {
+    return new Promise((resolve) => {
+      const box = $('linkBox');
+      $('lkBody').innerHTML = cands.map((c, i) => `<tr><td><input type="checkbox" data-i="${i}" ${c.played ? 'checked' : ''}></td><td>${esc(c.name)}</td><td>${esc(tr(c.age || ''))}</td><td>${esc(tr(c.oldAge || ''))}</td></tr>`).join('');
+      const count = () => { const n = box.querySelectorAll('#lkBody input:checked').length; $('lkCount').textContent = X(`已选 ${n} / ${cands.length}`, `${n} of ${cands.length} ticked`); };
+      box.querySelectorAll('#lkBody input').forEach(x => x.onchange = count); count();
+      $('lkAll').onclick = () => { box.querySelectorAll('#lkBody input').forEach(x => x.checked = true); count(); };
+      $('lkNone').onclick = () => { box.querySelectorAll('#lkBody input').forEach(x => x.checked = false); count(); };
+      box.classList.remove('hidden');
+      status(X('请确认要合并的小人', 'Please choose which Sims to merge'));
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('lkOk').onclick = () => {
+        const links = {};
+        box.querySelectorAll('#lkBody input:checked').forEach(x => { const c = cands[+x.dataset.i]; links[c.simId] = c.key; });
+        box.classList.add('hidden');
+        resolve(links);
+      };
+    });
+  }
+
+  function showStats() {
+    const P = [...model.people.values()];
+    const inSave = P.filter(p => p.inSave);
+    const items = [
+      [inSave.length, X('存档中的小人', 'Sims in save')],
+      [model.parents.size, X('有父母记录', 'have parents on record')],
+      [model.spouses.size, X('对配偶', 'married couples')],
+      [P.filter(p => p.dead && (p.inSave || p.archived)).length, X('已去世', 'deceased')],
+      [P.filter(p => p.archived).length, X('档案里保留的人', 'kept in archive')],
+    ];
+    if (model.world) items.push([model.world.towns.size, X('个城镇', 'towns')], [model.world.lots.length, X('块用地', 'lots')], [model.world.households.size, X('个家庭', 'households')]);
+    $('stats').innerHTML = items.map(([n, l]) => `<div class="stat"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  }
+
+  function opts() {
+    const scope = document.querySelector('input[name=scope]:checked').value;
+    return { scope, rootId: scope === 'family' ? rootId : null, removed: $('optRemoved').checked, pets: $('optPets').checked };
+  }
+
+  function current() {
+    const o = opts();
+    if (o.scope === 'family' && !o.rootId) return new Set();
+    return S4G.select(model, o);
+  }
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+  function refresh() {
+    if (!model) return;
+    $('familyBox').classList.toggle('hidden', opts().scope !== 'family');
+    const keep = current();
+    const P = model.people;
+    const spouseOf = new Map();
+    for (const k of model.spouses) { const [a, c] = k.split('|'); spouseOf.set(a, c); spouseOf.set(c, a); }
+    const rows = [...keep].map(id => P.get(id)).sort((a, b) => (a.last || '~').localeCompare(b.last || '~') || (a.first || '~').localeCompare(b.first || '~'));
+    $('tbody').innerHTML = rows.slice(0, 1500).map(p => {
+      const par = model.parents.get(p.id) || {};
+      const ps = [par.F, par.M].filter(Boolean).map(i => esc(nameOf(P.get(i)))).join(LIST());
+      const sp = spouseOf.get(p.id);
+      const st = !p.inSave ? '<span class="tag gone">' + X('已清除', 'Removed') + '</span>' : p.dead ? '<span class="tag dead">' + tr('已去世') + '</span>' : '<span class="tag">' + tr('在世') + '</span>';
+      return `<tr><td><span class="namelink" data-focus="${p.id}">${esc(nameOf(p))}</span></td><td>${sexLabel[p.sex] || ''}</td><td>${esc(tr(p.age || ''))}</td><td>${st}</td><td>${ps}</td><td>${sp ? esc(nameOf(P.get(sp))) : ''}</td></tr>`;
+    }).join('') + (rows.length > 1500 ? `<tr><td colspan="6">${X(`预览只显示前 1500 人，导出文件包含全部 ${rows.length} 人`, `The preview shows the first 1500 Sims. The exported file has all ${rows.length}.`)}</td></tr>` : '');
+    const fams = new Set();
+    for (const [c, p] of model.parents) if (keep.has(c)) fams.add([p.M, p.F].filter(x => keep.has(x)).sort().join('|'));
+    for (const k of [...model.spouses, ...(model.exSpouses || [])]) { const [a, c] = k.split('|'); if (keep.has(a) && keep.has(c)) fams.add([a, c].sort().join('|')); }
+    fams.delete('');
+    $('summary').textContent = keep.size ? X(`将导出 ${keep.size} 人，${fams.size} 个家庭`, `Will export ${num(keep.size, 'Sim', 'Sims')} in ${num(fams.size, 'family', 'families')}`) : (opts().scope === 'family' ? X('请先搜索并选择一个小人', 'Search for a Sim and choose one first') : X('没有可导出的小人', 'No Sims to export'));
+    $('dl').disabled = !keep.size;
+  }
+
+  document.querySelectorAll('input[name=scope], #optRemoved, #optPets').forEach(el => el.addEventListener('change', refresh));
+
+  $('search').addEventListener('input', () => {
+    const q = $('search').value.trim().toLowerCase();
+    const box = $('pick');
+    if (!q) { box.style.display = 'none'; return; }
+    const hits = [...model.people.values()].filter(p => nameOf(p).toLowerCase().includes(q)).slice(0, 40);
+    box.innerHTML = hits.map(p => `<div data-id="${p.id}">${esc(nameOf(p))} <span style="color:var(--muted);font-size:12px">${esc([tr(p.age), p.household].filter(Boolean).join(' · '))}</span></div>`).join('') || '<div style="cursor:default;color:var(--muted)">' + X('没有找到', 'Nothing found') + '</div>';
+    box.style.display = 'block';
+  });
+  $('pick').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-id]'); if (!d) return;
+    rootId = d.dataset.id;
+    $('pick').style.display = 'none'; $('search').value = '';
+    showChosen();
+    refresh();
+  });
+  function showChosen() {
+    if (!rootId) { $('chosen').innerHTML = ''; return; }
+    $('chosen').innerHTML = `${X('已选择：', 'Chosen: ')}<b>${esc(nameOf(model.people.get(rootId)))}</b> <button class="ghost" id="clr">${X('清除', 'Clear')}</button>`;
+    $('clr').onclick = () => { rootId = null; $('chosen').innerHTML = ''; refresh(); };
+  }
+
+
+  // ================= family tree viewer =================
+  let focusId = null, zoom = 1;
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const CW = 150, CH = 52, HG = 18, VG = 58;
+  let kids = new Map(), spouseMap = new Map();
+  function indexModel() {
+    kids = new Map(); spouseMap = new Map();
+    for (const [c, p] of model.parents) for (const x of [p.M, p.F]) if (x) (kids.get(x) || kids.set(x, []).get(x)).push(c);
+    for (const k of model.spouses) { const [a, c] = k.split('|'); (spouseMap.get(a) || spouseMap.set(a, new Set()).get(a)).add(c); (spouseMap.get(c) || spouseMap.set(c, new Set()).get(c)).add(a); }
+    exMap = new Map();
+    for (const k of model.exSpouses || []) { const [a, c] = k.split('|'); (exMap.get(a) || exMap.set(a, new Set()).get(a)).add(c); (exMap.get(c) || exMap.set(c, new Set()).get(c)).add(a); }
+  }
+  let exMap = new Map();
+  const visible = (id) => { const p = model.people.get(id); if (!p) return false; if (!$('optPets').checked && p.species && p.species !== 1) return false; if (!$('optRemoved').checked && !p.inSave) return false; return true; };
+  const childrenOf = (id) => (kids.get(id) || []).filter(visible);
+  const parentsOf = (id) => { const p = model.parents.get(id) || {}; return { F: visible(p.F) ? p.F : null, M: visible(p.M) ? p.M : null }; };
+  function partnersOf(id) {
+    const s = new Set([...(spouseMap.get(id) || []), ...(exMap.get(id) || [])].filter(visible));
+    for (const c of childrenOf(id)) { const p = model.parents.get(c) || {}; for (const x of [p.M, p.F]) if (x && x !== id && visible(x)) s.add(x); }
+    return [...s];
+  }
+  function pickDefaultFocus() {
+    let best = null, score = -1;
+    for (const p of model.people.values()) {
+      if (!p.inSave || !visible(p.id)) continue;
+      const pr = parentsOf(p.id);
+      const s = childrenOf(p.id).length * 2 + (pr.F ? 1 : 0) + (pr.M ? 1 : 0) + partnersOf(p.id).length + (p.dead ? 0 : 0.5);
+      if (s > score) { score = s; best = p.id; }
+    }
+    return best;
+  }
+  const widthOfText = (s) => [...s].reduce((n, ch) => n + (ch.charCodeAt(0) > 0x2e80 ? 2 : 1.1), 0);
+  const clip = (s, max) => { if (widthOfText(s) <= max) return s; let o = ''; for (const ch of s) { if (widthOfText(o + ch) > max - 2) break; o += ch; } return o + '…'; };
+
+  function renderTree() {
+    const wrap = $('treewrap');
+    if (!model || !focusId || !visible(focusId)) { wrap.innerHTML = '<div style="padding:20px;color:var(--muted)">' + X('没有可显示的小人', 'No Sims to show') + '</div>'; return; }
+    const ancDepth = (id, g) => { if (g > +$('upGen').value) return g - 1; const pr = parentsOf(id); if (!pr.F && !pr.M) return g - 1; return Math.max(pr.F ? ancDepth(pr.F, g + 1) : g, pr.M ? ancDepth(pr.M, g + 1) : g); };
+    const UP = ancDepth(focusId, 1), DOWN = +$('downGen').value;
+    const cards = [], lines = [];
+    const rowY = (r) => (r + UP) * (CH + VG);
+    const unitW = (n) => n * CW + (n - 1) * HG;
+
+    // descendants: measure then place
+    function arrange(id, parts) {
+      // first partner to the right, second to the left, and so on
+      const left = [], right = [];
+      parts.forEach((x, i) => (i % 2 ? left.unshift(x) : right.push(x)));
+      return [...left, id, ...right];
+    }
+    function measure(id, depth) {
+      const parts = partnersOf(id);
+      const ids = arrange(id, parts);
+      const own = unitW(ids.length);
+      if (depth >= DOWN) return { id, ids, own, w: own, kids: [] };
+      const order = new Map(ids.map((x, i) => [x, i]));
+      const self = order.get(id);
+      const ch = childrenOf(id).slice().sort((a, b) => {
+        const pa = model.parents.get(a), pb = model.parents.get(b);
+        const oa = order.get(pa.M === id ? pa.F : pa.M) ?? self, ob = order.get(pb.M === id ? pb.F : pb.M) ?? self;
+        return oa - ob;
+      }).map(c => measure(c, depth + 1));
+      const cw = ch.reduce((s, c) => s + c.w, 0) + Math.max(0, ch.length - 1) * HG * 2;
+      return { id, ids, own, w: Math.max(own, cw), kids: ch };
+    }
+    function place(node, left, row, isFocus) {
+      const unitLeft = left + (node.w - node.own) / 2;
+      const ids = node.ids;
+      const pos = {};
+      ids.forEach((x, i) => { pos[x] = unitLeft + i * (CW + HG); cards.push({ id: x, x: pos[x], y: rowY(row), focus: isFocus && x === node.id, main: x === node.id }); });
+      for (const x of ids) {
+        if (x === node.id) continue;
+        const married = (spouseMap.get(node.id) || new Set()).has(x);
+        const ex = (exMap.get(node.id) || new Set()).has(x);
+        const a = Math.min(pos[x], pos[node.id]) + CW, c = Math.max(pos[x], pos[node.id]);
+        lines.push({ d: `M${a} ${rowY(row) + CH / 2}H${c}`, dash: !married && !ex, ex });
+      }
+      // hidden deeper generations badge
+      if (!node.kids.length && childrenOf(node.id).length && row >= DOWN) cards.find(c => c.main && c.id === node.id && c.y === rowY(row)).more = childrenOf(node.id).length;
+      let x = left + (node.w - (node.kids.reduce((s, c) => s + c.w, 0) + Math.max(0, node.kids.length - 1) * HG * 2)) / 2;
+      for (const k of node.kids) {
+        const kc = place(k, x, row + 1, false);
+        const p = model.parents.get(k.id) || {};
+        const other = p.M === node.id ? p.F : p.M;
+        const from = other && pos[other] !== undefined
+          ? (Math.min(pos[node.id], pos[other]) + Math.max(pos[node.id], pos[other]) + CW) / 2
+          : pos[node.id] + CW / 2;
+        const midY = rowY(row) + CH + VG / 2;
+        const fy = other && pos[other] !== undefined ? rowY(row) + CH / 2 : rowY(row) + CH;
+        lines.push({ d: `M${from} ${fy}V${midY}H${kc + CW / 2}V${rowY(row + 1)}` });
+        x += k.w + HG * 2;
+      }
+      return pos[node.id];
+    }
+    const tree = measure(focusId, 0);
+    const fx = place(tree, 0, 0, true);
+
+    // siblings to the left of the focus unit
+    const fp = model.parents.get(focusId) || {};
+    const sibs = [...new Set([...(fp.M ? kids.get(fp.M) || [] : []), ...(fp.F ? kids.get(fp.F) || [] : [])])].filter(s => s !== focusId && visible(s));
+    const descLeft = Math.min(...cards.map(c => c.x));
+    let sx = Math.min(fx - (CW + HG) * sibs.length, descLeft - (CW + HG) * sibs.length);
+    const sibX = {};
+    if (sibs.length && sx + (CW + HG) * sibs.length > fx) sx = fx - (CW + HG) * sibs.length;
+    sibs.forEach((s, i) => { sibX[s] = sx + i * (CW + HG); cards.push({ id: s, x: sibX[s], y: rowY(0), sib: true }); });
+
+    // ancestors (pedigree)
+    function anc(id, x, gen) {
+      if (gen > UP) return;
+      const pr = parentsOf(id);
+      if (!pr.F && !pr.M) return;
+      const span = (CW + HG) * Math.pow(2, UP - gen) / 2;
+      const px = { F: x - span, M: x + span };
+      const childY = rowY(-gen + 1), y = rowY(-gen);
+      for (const r of ['F', 'M']) if (pr[r]) cards.push({ id: pr[r], x: px[r], y, anc: true });
+      let cx = x + CW / 2;
+      if (pr.F && pr.M) {
+        const married = (spouseMap.get(pr.F) || new Set()).has(pr.M);
+        const ex = (exMap.get(pr.F) || new Set()).has(pr.M);
+        lines.push({ d: `M${px.F + CW} ${y + CH / 2}H${px.M}`, dash: !married && !ex, ex });
+      } else cx = (pr.F ? px.F : px.M) + CW / 2;
+      const midY = y + CH + VG / 2;
+      const startY = pr.F && pr.M ? y + CH / 2 : y + CH;
+      if (gen === 1) {
+        const targets = [x, ...sibs.map(s => sibX[s])];
+        lines.push({ d: `M${cx} ${startY}V${midY}` });
+        const lo = Math.min(cx, ...targets.map(t => t + CW / 2)), hi = Math.max(cx, ...targets.map(t => t + CW / 2));
+        lines.push({ d: `M${lo} ${midY}H${hi}` });
+        for (const t of targets) lines.push({ d: `M${t + CW / 2} ${midY}V${childY}` });
+      } else lines.push({ d: `M${cx} ${startY}V${midY}H${x + CW / 2}V${childY}` });
+      for (const r of ['F', 'M']) if (pr[r]) anc(pr[r], px[r], gen + 1);
+    }
+    anc(focusId, fx, 1);
+
+    // draw
+    const xs = cards.map(c => c.x), ys = cards.map(c => c.y);
+    const minX = Math.min(...xs) - 30, maxX = Math.max(...xs) + CW + 30, minY = Math.min(...ys) - 30, maxY = Math.max(...ys) + CH + 30;
+    const W = maxX - minX, H = maxY - minY;
+    const svg = document.createElementNS(SVGNS, 'svg');
+    svg.setAttribute('viewBox', `${minX} ${minY} ${W} ${H}`);
+    svg.setAttribute('width', W * zoom); svg.setAttribute('height', H * zoom);
+    const css = getComputedStyle(document.documentElement);
+    const col = (v) => css.getPropertyValue(v).trim();
+    let html = '';
+    for (const l of lines) html += `<path d="${l.d}" fill="none" stroke="${col('--muted')}" stroke-width="1.4" ${l.dash ? 'stroke-dasharray="4 4"' : l.ex ? 'stroke-dasharray="1 4" stroke-linecap="round" stroke-width="2.4"' : ''} opacity=".7"/>`;
+    for (const c of cards) {
+      const p = model.people.get(c.id);
+      const g = genOf.get(c.id), heirG = heirGen(c.id), isF = archive.founder === c.id, mainLine = isF || !!heirG;
+      const sexCol = p.sex === 'M' ? '#2f6fe0' : p.sex === 'F' ? '#e0559a' : col('--muted');
+      const fill = c.focus ? col('--soft') : col('--card');
+      const stroke = c.focus ? col('--accent') : (isF || heirG) ? '#d4a20f' : col('--line');
+      const sub = [g && !isF ? genLabel(g) : '', tr(p.age), kindText(p), p.archived ? X('已清除', 'Removed') : !p.inSave ? X('未知', 'Unknown') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
+      const op = p.dead || !p.inSave ? 0.75 : 1;
+      html += `<g class="tc" data-id="${c.id}" style="cursor:pointer" opacity="${op}">
+        <rect x="${c.x}" y="${c.y}" width="${CW}" height="${CH}" rx="9" fill="${fill}" stroke="${stroke}" stroke-width="${c.focus || mainLine ? 2.4 : 1.2}" ${!p.inSave && !mainLine ? 'stroke-dasharray="5 4"' : ''}/>
+        ${mainLine ? `<text x="${c.x + CW - 8}" y="${c.y + 17}" font-size="12" text-anchor="end" fill="#c99a06">${isF ? X('始祖', 'Founder') : '♛'}</text>` : ''}
+        <rect x="${c.x}" y="${c.y + 8}" width="4" height="${CH - 16}" rx="2" fill="${p.dead ? col('--dead') : sexCol}"/>
+        <text x="${c.x + 14}" y="${c.y + 22}" font-size="13.5" font-weight="${c.focus ? 700 : 600}" fill="${col('--ink')}">${esc(clip(nameOf(p), 19))}${p.dead ? ' ✝' : ''}</text>
+        <text x="${c.x + 14}" y="${c.y + 40}" font-size="11.5" fill="${col('--muted')}">${esc(clip(sub, 23))}</text>
+        ${c.more ? `<text x="${c.x + CW - 10}" y="${c.y + 40}" font-size="11" text-anchor="end" fill="${col('--grd')}">+${X(c.more + ' 子女', num(c.more, 'child', 'children'))}</text>` : ''}
+        <title>${esc(nameOf(p))}${p.household ? X('\n家庭: ', '\nHousehold: ') + esc(p.household) : ''}</title></g>`;
+    }
+    svg.innerHTML = html;
+    wrap.innerHTML = ''; wrap.appendChild(svg);
+    // centre on focus
+    const fc = cards.find(c => c.focus);
+    wrap.scrollLeft = (fc.x - minX + CW / 2) * zoom - wrap.clientWidth / 2;
+    wrap.scrollTop = (fc.y - minY + CH / 2) * zoom - wrap.clientHeight / 2;
+    renderTreeInfo(); renderTreeEdit();
+  }
+
+  function setFocus(id) { focusId = id; renderTree(); }
+  // 系统切换浅色或深色时，族谱图跟着重画
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (model && focusId) renderTree(); });
+  $('treewrap').addEventListener('click', (e) => {
+    if (dragMoved) return;
+    const g = e.target.closest('.tc'); if (g) setFocus(g.dataset.id);
+  });
+  let dragging = false, dragMoved = false, sx0, sy0, sl0, st0;
+  $('treewrap').addEventListener('mousedown', (e) => { dragging = true; dragMoved = false; sx0 = e.clientX; sy0 = e.clientY; sl0 = $('treewrap').scrollLeft; st0 = $('treewrap').scrollTop; });
+  window.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - sx0, dy = e.clientY - sy0;
+    if (Math.abs(dx) + Math.abs(dy) > 4) { dragMoved = true; $('treewrap').classList.add('drag'); }
+    $('treewrap').scrollLeft = sl0 - dx; $('treewrap').scrollTop = st0 - dy;
+  });
+  window.addEventListener('mouseup', () => { dragging = false; $('treewrap').classList.remove('drag'); setTimeout(() => { dragMoved = false; }, 0); });
+  $('zin').onclick = () => { zoom = Math.min(2.5, zoom * 1.25); renderTree(); };
+  $('zout').onclick = () => { zoom = Math.max(0.3, zoom / 1.25); renderTree(); };
+  $('zfit').onclick = () => { zoom = 1; renderTree(); };
+  $('upGen').onchange = renderTree; $('downGen').onchange = renderTree;
+  ['optPets', 'optRemoved'].forEach(id => $(id).addEventListener('change', () => { if (focusId && !visible(focusId)) focusId = pickDefaultFocus(); renderTree(); }));
+  $('tsearch').addEventListener('input', () => {
+    const q = $('tsearch').value.trim().toLowerCase();
+    const box = $('tpick');
+    if (!q) { box.style.display = 'none'; return; }
+    const hits = [...model.people.values()].filter(p => visible(p.id) && nameOf(p).toLowerCase().includes(q)).slice(0, 40);
+    box.innerHTML = hits.map(p => `<div data-id="${p.id}">${esc(nameOf(p))} <span style="color:var(--muted);font-size:12px">${esc([tr(p.age), p.household].filter(Boolean).join(' · '))}</span></div>`).join('') || '<div style="cursor:default;color:var(--muted)">' + X('没有找到', 'Nothing found') + '</div>';
+    box.style.display = 'block';
+  });
+  $('tpick').addEventListener('click', (e) => {
+    const d = e.target.closest('[data-id]'); if (!d) return;
+    $('tpick').style.display = 'none'; $('tsearch').value = '';
+    setFocus(d.dataset.id);
+  });
+  $('tbody').addEventListener('click', (e) => {
+    const s = e.target.closest('[data-focus]'); if (!s) return;
+    showTab('tree'); setFocus(s.dataset.focus);
+    $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+
+  // ================= tabs, lots, households =================
+  function showTab(t) {
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.dataset.panel === t));
+    if (t === 'tree') renderTree();
+    if (t === 'legacy') renderLegacy();
+  }
+  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('button[data-tab]'); if (b) showTab(b.dataset.tab); });
+  const money = (n) => '§' + Number(n || 0).toLocaleString('en-US');
+  const W = () => model && model.world;
+  const townName = (id) => { const t = W() && W().towns.get(id); return t ? trName(t.name) : ''; };
+  const hhName = (id) => { const h = W() && W().households.get(id); return h ? (h.name || X('(无名家庭)', '(unnamed household)')) : ''; };
+  const lotState = (l) => l.household ? 'occ' : l.apartment ? 'apt' : l.emptyLand ? 'empty' : l.residential ? 'vacant' : 'pub';
+  let hhOnly = null;
+
+  function initWorld() {
+    const w = W();
+    document.querySelectorAll('#tabs button[data-tab=lots], #tabs button[data-tab=hh]').forEach(b => b.style.display = w ? '' : 'none');
+    if (!w) return;
+    const towns = [...w.towns.values()].filter(t => t.lots.length);
+    $('lTown').innerHTML = '<option value="">' + tr('全部城镇') + '</option>' + towns.map(t => `<option value="${t.id}">${esc(trName(t.name))}${X(`（${t.lots.length}）`, ` (${t.lots.length})`)}</option>`).join('');
+    $('townBody').innerHTML = towns.map(t => {
+      const L = t.lots;
+      return `<tr class="clickrow" data-town="${t.id}"><td>${esc(trName(t.name))}</td><td class="num">${L.length}</td><td class="num">${L.filter(l => l.household).length}</td><td class="num">${L.filter(l => !l.household && lotState(l) === 'vacant').length}</td><td class="num">${L.filter(l => !l.household && l.emptyLand).length}</td></tr>`;
+    }).join('');
+    hhOnly = null;
+    renderLots(); renderHH();
+  }
+  $('townBody').addEventListener('click', (e) => { const r = e.target.closest('[data-town]'); if (!r) return; $('lTown').value = r.dataset.town; renderLots(); });
+
+  function renderLots() {
+    const w = W(); if (!w) return;
+    const town = $('lTown').value, st = $('lState').value, ty = $('lType').value, q = $('lSearch').value.trim().toLowerCase();
+    let L = w.lots.filter(l => {
+      if (town && l.town !== town) return false;
+      if (ty === 'res' && !l.residential) return false;
+      if (ty === 'pub' && l.residential) return false;
+      if (st === 'occ' && !l.household) return false;
+      if (st === 'vacant' && lotState(l) !== 'vacant') return false;
+      if (st === 'empty' && !(l.emptyLand && !l.household)) return false;
+      if (st === 'apt' && !l.apartment) return false;
+      if (st === 'sparse' && !l.sparse) return false;
+      if (q && !(l.name.toLowerCase().includes(q) || hhName(l.household).toLowerCase().includes(q) || townName(l.town).toLowerCase().includes(q))) return false;
+      return true;
+    });
+    const sort = $('lSort').value;
+    const cmp = {
+      town: (a, b) => townName(a.town).localeCompare(townName(b.town)) || a.name.localeCompare(b.name),
+      cost: (a, b) => (b.cost || 0) - (a.cost || 0), beds: (a, b) => b.beds - a.beds || b.baths - a.baths,
+      objs: (a, b) => (b.objs || 0) - (a.objs || 0), name: (a, b) => a.name.localeCompare(b.name),
+    }[sort];
+    L.sort(cmp);
+    $('lCount').textContent = X(`共 ${L.length} 块用地`, num(L.length, 'lot', 'lots')) + (L.length ? X(`，其中有人住 ${L.filter(l => l.household).length} 块`, `, ${L.filter(l => l.household).length} occupied`) : '');
+    $('lBody').innerHTML = L.map(l => {
+      const s = lotState(l);
+      const who = l.household ? `<span class="namelink" data-hh="${l.household}">${esc(hhName(l.household))}</span> <span class="sm" style="color:var(--muted);font-size:12px">${X(w.households.get(l.household).members.length + ' 人', num(w.households.get(l.household).members.length, 'Sim', 'Sims'))}</span>`
+        : s === 'empty' ? '<span class="chip grey">' + X('空地', 'Empty lot') + '</span>' : s === 'vacant' ? '<span class="chip green">' + tr('空房') + '</span>' : s === 'apt' ? '<span class="chip grey">' + X('空公寓', 'Vacant apartment') + '</span>' : '';
+      const room = l.beds || l.baths ? X(`${l.beds} 房 ${l.baths} 卫`, `${l.beds} bed, ${l.baths} bath`) : '';
+      const type = l.venueName === '其他' ? `<span title="${X('类型编号', 'Type ID')} ${l.venue}">${tr('其他')}</span>` : esc(tr(l.venueName));
+      return `<tr><td title="${esc(l.desc)}">${esc(trName(l.name))}${l.sparse ? ' <span class="chip">' + tr('家具很少') + '</span>' : ''}</td><td class="sm">${esc(townName(l.town))}</td><td class="sm">${type}</td><td>${who}</td><td>${room}</td>`
+        + `<td class="num">${l.apartment ? '—' : (l.objs ?? '')}</td><td class="num">${l.apartment ? '—' : l.cost != null ? money(l.cost) : ''}</td></tr>`;
+    }).join('');
+  }
+  ['lTown', 'lState', 'lType', 'lSort'].forEach(id => $(id).addEventListener('change', renderLots));
+  $('lSearch').addEventListener('input', renderLots);
+
+  function renderHH() {
+    const w = W(); if (!w) return;
+    const q = $('hSearch').value.trim().toLowerCase();
+    const lotById = new Map(w.lots.map(l => [l.id, l]));
+    let H = [...w.households.values()].filter(h => {
+      if (hhOnly) return h.id === hhOnly;
+      if (!$('hHidden').checked && h.hidden) return false;
+      const lot = lotById.get(h.home);
+      if ($('hHomeless').checked && lot) return false;
+      if (q && !((h.name || '').toLowerCase().includes(q) || h.members.some(id => nameOf(model.people.get(id)).toLowerCase().includes(q)))) return false;
+      return true;
+    });
+    const sort = $('hSort').value;
+    H.sort(sort === 'money' ? (a, b) => b.money - a.money : sort === 'size' ? (a, b) => b.members.length - a.members.length : (a, b) => (a.name || '').localeCompare(b.name || ''));
+    $('hCount').innerHTML = hhOnly ? `${X('只显示', 'Showing only')} <b>${esc(hhName(hhOnly))}</b> <button class="ghost" id="hAll">${X('显示全部家庭', 'Show all households')}</button>` : X(`共 ${H.length} 个家庭`, num(H.length, 'household', 'households'));
+    if (hhOnly) $('hAll').onclick = () => { hhOnly = null; renderHH(); };
+    $('hBody').innerHTML = H.map(h => {
+      const lot = lotById.get(h.home);
+      const mem = h.members.map(id => { const p = model.people.get(id); return `<span class="namelink" data-focus="${id}">${esc(nameOf(p))}</span>${p.dead ? ' ✝' : ''}`; }).join(LIST());
+      const tags = (h.player ? '<span class="chip green">' + X('玩过', 'Played') + '</span>' : '') + (h.hidden ? '<span class="chip grey">' + X('隐藏', 'Hidden') + '</span>' : '');
+      const addr = lot ? `${esc(trName(lot.name))} <span style="color:var(--muted);font-size:12px">${esc(townName(lot.town))}${lot.beds ? X(' · ' + lot.beds + ' 房 ' + lot.baths + ' 卫', ' · ' + lot.beds + ' bed, ' + lot.baths + ' bath') : ''}</span>` : '<span class="chip grey">' + X('无住处', 'No home') + '</span>';
+      return `<tr><td title="${esc(h.desc)}"><b>${esc(h.name || X('(无名家庭)', '(unnamed household)'))}</b> ${tags}</td><td>${mem}</td><td>${addr}</td><td class="num">${money(h.money)}</td></tr>`;
+    }).join('');
+  }
+  ['hSort', 'hHidden', 'hHomeless'].forEach(id => $(id).addEventListener('change', renderHH));
+  $('hSearch').addEventListener('input', () => { hhOnly = null; renderHH(); });
+  $('lBody').addEventListener('click', (e) => { const s = e.target.closest('[data-hh]'); if (!s) return; hhOnly = s.dataset.hh; renderHH(); showTab('hh'); });
+  $('hBody').addEventListener('click', (e) => { const s = e.target.closest('[data-focus]'); if (!s) return; showTab('tree'); setFocus(s.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+
+
+  // ================= sims list & matchmaking =================
+  const AGE_ORDER = ['新生儿', '婴儿', '幼儿', '儿童', '青少年', '青年', '成年', '老年'];
+  let simInfo = new Map(), matchId = null, simOnly = null;
+  function buildSimInfo() {
+    simInfo = new Map();
+    const w = W();
+    const lotById = w ? new Map(w.lots.map(l => [l.id, l])) : new Map();
+    const fianceOf = new Map();
+    for (const p of model.people.values()) if (p.fiance && model.people.has(p.fiance)) { fianceOf.set(p.id, p.fiance); fianceOf.set(p.fiance, p.id); }
+    for (const p of model.people.values()) {
+      if (!p.inSave && !p.archived) continue;
+      const par = model.parents.get(p.id) || {};
+      const sib = new Set();
+      for (const x of [par.M, par.F]) if (x) for (const c of kids.get(x) || []) if (c !== p.id) sib.add(c);
+      const sp = [...(spouseMap.get(p.id) || [])];
+      const ex = [...(exMap.get(p.id) || [])];
+      const ch = kids.get(p.id) || [];
+      const coParents = new Set();
+      for (const c of ch) { const q = model.parents.get(c) || {}; for (const x of [q.M, q.F]) if (x && x !== p.id) coParents.add(x); }
+      let mar = 'single';
+      if (sp.length) mar = 'married'; else if (fianceOf.has(p.id)) mar = 'engaged'; else if (ex.length) mar = 'ex'; else if (coParents.size) mar = 'partner';
+      const h = w && w.households.get(p.householdId);
+      const lot = h && lotById.get(h.home);
+      simInfo.set(p.id, { sib: [...sib], spouse: sp, ex, fiance: fianceOf.get(p.id), kids: ch, mar, hh: h, lot, town: lot ? lot.town : null,
+        ageIdx: AGE_ORDER.indexOf(p.age) });
+    }
+  }
+  const MAR_LABEL = { single: '单身', married: '已婚', engaged: '已订婚', ex: '离异或丧偶', partner: '单身，有孩' };
+  function marText(id) {
+    const s = simInfo.get(id); if (!s) return '';
+    const P = model.people;
+    if (s.mar === 'married') return tr('已婚') + ' · ' + s.spouse.map(x => esc(nameOf(P.get(x)))).join(LIST());
+    if (s.mar === 'engaged') return tr('已订婚') + ' · ' + esc(nameOf(P.get(s.fiance)));
+    if (s.mar === 'ex') return tr('离异或丧偶');
+    return tr(MAR_LABEL[s.mar]);
+  }
+  const addrText = (s) => s && s.lot ? `${esc(trName(s.lot.name))} <span style="color:var(--muted);font-size:12px">${esc(townName(s.lot.town))}</span>` : '<span style="color:var(--muted);font-size:12px">' + X('无住处', 'No home') + '</span>';
+  const nameLinks = (ids) => ids.map(x => `<span class="namelink" data-focus="${x}">${esc(nameOf(model.people.get(x)))}</span>`).join(LIST());
+
+  function initSims() {
+    buildSimInfo();
+    const ages = AGE_ORDER.filter(a => [...model.people.values()].some(p => p.inSave && p.age === a));
+    $('sAge').innerHTML = '<option value="">' + tr('全部年龄段') + '</option><option value="adult">' + X('青年到老年', 'Young Adult to Elder') + '</option>' + ages.map(a => `<option value="${a}">${tr(a)}</option>`).join('');
+    const w = W();
+    $('sTown').innerHTML = '<option value="">' + tr('全部城镇') + '</option><option value="none">' + tr('没有住处') + '</option>' +
+      (w ? [...w.towns.values()].filter(t => t.lots.some(l => l.household)).map(t => `<option value="${t.id}">${esc(trName(t.name))}</option>`).join('') : '');
+    matchId = null; simOnly = null; $('mChosen').textContent = X('先搜索选择一个小人。', 'Search for a Sim first.'); $('mBody').innerHTML = ''; $('mCount').textContent = '';
+    renderSims();
+  }
+
+  function renderSims() {
+    if (!model) return;
+    const age = $('sAge').value, sex = $('sSex').value, life = $('sLife').value, mar = $('sMar').value, town = $('sTown').value,
+      kind = $('sKind').value, par = $('sPar').value, sib = $('sSib').value, kid = $('sKid').value, q = $('sSearch').value.trim().toLowerCase(), pets = $('sPets').checked;
+    let L = [...model.people.values()].filter(p => {
+      if (!p.inSave && !p.archived) return false;
+      const s = simInfo.get(p.id);
+      if (simOnly) return p.id === simOnly;
+      if (!pets && p.species && p.species !== 1) return false;
+      if (age === 'adult' ? s.ageIdx < 5 : age && p.age !== age) return false;
+      if (sex && p.sex !== sex) return false;
+      if (kind === 'human' ? p.kinds.length || (p.species && p.species !== 1) : kind === 'any' ? !p.kinds.length : kind && !p.kinds.includes(kind)) return false;
+      if (life === 'alive' && p.dead) return false;
+      if (life === 'dead' && !p.dead) return false;
+      if (mar && s.mar !== mar) return false;
+      if (town === 'none' ? s.lot : town && s.town !== town) return false;
+      const pr = model.parents.get(p.id);
+      if (par === 'has' && !pr) return false;
+      if (par === 'none' && pr) return false;
+      if (sib === 'has' && !s.sib.length) return false;
+      if (sib === 'none' && s.sib.length) return false;
+      if (kid === 'has' && !s.kids.length) return false;
+      if (kid === 'none' && s.kids.length) return false;
+      if (q && !(nameOf(p).toLowerCase().includes(q) || (s.hh && (s.hh.name || '').toLowerCase().includes(q)))) return false;
+      return true;
+    });
+    const sort = $('sSort').value;
+    const nm = (p) => (p.last || '') + (p.first || '');
+    L.sort({
+      name: (a, b) => nm(a).localeCompare(nm(b)),
+      age: (a, b) => simInfo.get(b.id).ageIdx - simInfo.get(a.id).ageIdx || nm(a).localeCompare(nm(b)),
+      town: (a, b) => townName(simInfo.get(a.id).town || '').localeCompare(townName(simInfo.get(b.id).town || '')) || nm(a).localeCompare(nm(b)),
+      hh: (a, b) => ((simInfo.get(a.id).hh || {}).name || '~').localeCompare((simInfo.get(b.id).hh || {}).name || '~') || nm(a).localeCompare(nm(b)),
+    }[sort]);
+    if (simOnly) {
+      $('sCount').innerHTML = `${X('只显示', 'Showing only')} <b>${esc(nameOf(model.people.get(simOnly)))}</b> <button class="ghost" id="sAll">${X('显示全部小人', 'Show all Sims')}</button>`;
+      $('sAll').onclick = () => { simOnly = null; renderSims(); };
+    } else $('sCount').textContent = X(`共 ${L.length} 人`, num(L.length, 'Sim', 'Sims')) + (L.length > 800 ? X('，只显示前 800 人，请用筛选缩小范围', '. Only the first 800 are shown. Use the filters to narrow the list.') : '');
+    $('sBody').innerHTML = L.slice(0, 800).map(p => {
+      const s = simInfo.get(p.id);
+      const pr = model.parents.get(p.id) || {};
+      const adult = s.ageIdx >= 4 && !p.dead;
+      // sort parents by sex so two dads both show as fathers
+      const both = [pr.F, pr.M].filter(Boolean), sx = (x) => (model.people.get(x) || {}).sex;
+      const unk = (x) => !(model.people.get(x) || {}).inSave;
+      const bySlot = both.length === 2 && sx(pr.F) === sx(pr.M) && (unk(pr.F) || unk(pr.M));
+      const dads = bySlot ? [pr.F] : both.filter(x => sx(x) === 'M' || (sx(x) === 'U' && x === pr.F)), moms = both.filter(x => !dads.includes(x));
+      return `<tr${simOnly ? ' class="hl"' : ''}><td><span class="namelink" data-focus="${p.id}">${esc(nameOf(p))}</span>${p.dead ? ' ✝' : ''}${p.archived ? ' <span class="chip grey">' + X('已清除', 'Removed') + '</span>' : ''}${p.rec && p.rec.note ? ' <span class="chip" title="' + esc(p.rec.note) + '">' + X('说明', 'Note') + '</span>' : ''}</td><td>${sexLabel[p.sex] || ''}</td><td>${esc(tr(p.age))}</td><td>${kindCell(p)}</td><td class="sm">${marText(p.id)}</td>`
+        + `<td>${s.hh ? `<span class="namelink" data-hh="${s.hh.id}">${esc(s.hh.name || X('(无名)', '(unnamed)'))}</span>` : ''}</td><td>${addrText(s)}</td>`
+        + `<td class="sm">${nameLinks(dads)}</td><td class="sm">${nameLinks(moms)}</td><td class="sm">${nameLinks(s.sib)}</td><td class="num">${s.kids.length || ''}</td>`
+        + `<td>${adult ? `<button class="btn-s" data-match="${p.id}">${X('找对象', 'Find match')}</button>` : ''}</td></tr>`;
+    }).join('');
+  }
+  ['sKind', 'sAge', 'sSex', 'sLife', 'sMar', 'sTown', 'sPar', 'sSib', 'sKid', 'sSort', 'sPets'].forEach(id => $(id).addEventListener('change', () => { simOnly = null; renderSims(); }));
+  $('sSearch').addEventListener('input', () => { simOnly = null; renderSims(); });
+
+  // info bar under the family tree
+  function renderTreeInfo() {
+    const box = $('treeInfo'); if (!box) return;
+    const p = focusId && model.people.get(focusId), s = p && simInfo.get(focusId);
+    if (!p) { box.innerHTML = ''; return; }
+    if (!s) { box.innerHTML = `<b>${esc(nameOf(p))}</b> <span class="chip grey">${p.rec && p.rec.lastSeen != null ? X('已被游戏清除', 'Removed by the game') : X('游戏没有留下这个人的资料', 'The game kept no details for this Sim')}</span>`; return; }
+    const pr = model.parents.get(p.id) || {};
+    const both = [pr.F, pr.M].filter(Boolean);
+    const item = (k, v) => v ? `<span><span class="k">${k}</span>${v}</span>` : '';
+    const adult = s.ageIdx >= 4 && !p.dead;
+    box.innerHTML = `<b>${esc(nameOf(p))}</b>${p.dead ? ' ✝' : ''}`
+      + item('', [sexLabel[p.sex], tr(p.age), kindText(p)].filter(Boolean).join(' · '))
+      + item(X('婚姻', 'Relationship'), marText(p.id))
+      + item(X('家庭', 'Household'), s.hh ? `<span class="namelink" data-hh="${s.hh.id}">${esc(s.hh.name || X('(无名)', '(unnamed)'))}</span>` : '')
+      + item(X('住址', 'Home'), s.lot ? addrText(s) : '')
+      + item(X('父母', 'Parents'), nameLinks(both))
+      + item(X('兄弟姐妹', 'Siblings'), s.sib.length ? s.sib.length + X(' 人', '') : '')
+      + item(X('子女', 'Children'), s.kids.length ? s.kids.length + X(' 人', '') : '')
+      + item(X('代数', 'Generation'), genOf.get(p.id) ? genLabel(genOf.get(p.id)) + (heirGen(p.id) ? X('，继承人', ', heir') : '') : '')
+      + `<span class="acts">${legacyButtons(p)}<button class="ghost" data-showsim="${p.id}">${X('在小人列表中查看', 'Show in Sims list')}</button>${adult ? `<button class="btn-s" data-match="${p.id}">${X('找对象', 'Find match')}</button>` : ''}</span>`;
+  }
+  function showSimInList(id) {
+    simOnly = id; showTab('sims'); renderSims();
+    document.querySelector('[data-panel=sims] .card:nth-of-type(2)').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  $('treeInfo').addEventListener('click', (e) => {
+    const lg = e.target.closest('[data-lg]'); if (lg) { legacyAction(lg.dataset.lg, focusId); return; }
+    const a = e.target.closest('[data-showsim]'); if (a) { showSimInList(a.dataset.showsim); return; }
+    const m = e.target.closest('[data-match]'); if (m) { showTab('sims'); setMatch(m.dataset.match); $('matchCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const h = e.target.closest('[data-hh]'); if (h) { hhOnly = h.dataset.hh; renderHH(); showTab('hh'); return; }
+    const f = e.target.closest('[data-focus]'); if (f) setFocus(f.dataset.focus);
+  });
+
+  // ancestors within n generations
+  function ancestors(id, n) {
+    const out = new Set(); let gen = [id];
+    for (let g = 0; g < n; g++) {
+      const next = [];
+      for (const x of gen) { const pr = model.parents.get(x); if (!pr) continue; for (const y of [pr.M, pr.F]) if (y && !out.has(y)) { out.add(y); next.push(y); } }
+      gen = next;
+    }
+    return out;
+  }
+  function bloodRelated(a, b, n) {
+    if (!n) return false;
+    const A = ancestors(a, n), B = ancestors(b, n);
+    if (A.has(b) || B.has(a)) return true;
+    for (const x of A) if (B.has(x)) return true;
+    return false;
+  }
+
+  function setMatch(id) {
+    matchId = id;
+    const p = model.people.get(id), s = simInfo.get(id);
+    $('mChosen').innerHTML = X('为 ', 'Matches for ') + `<b class="namelink" data-focus="${id}">${esc(nameOf(p))}</b>` + X('（', ' (') + [sexLabel[p.sex] || '', esc(tr(p.age)), kindText(p), marText(id)].filter(Boolean).join(LIST()) + X('）找对象', ')');
+    if (s.mar === 'married' || s.mar === 'engaged') $('mChosen').innerHTML += ' <span class="chip grey">' + X('注意：这个小人已经有配偶或未婚夫妻', 'Note: this Sim is already married or engaged') + '</span>';
+    renderMatch();
+  }
+  function renderMatch() {
+    if (!model || !matchId) return;
+    const me = model.people.get(matchId), ms = simInfo.get(matchId);
+    const ageMode = $('mAge').value, sexMode = $('mSex').value, blood = +$('mBlood').value, townMode = $('mTown').value;
+    const free = $('mFree').checked, otherHH = $('mOtherHH').checked;
+    let L = [...model.people.values()].filter(p => {
+      if (!p.inSave || p.dead || p.id === matchId) return false;
+      if (p.species && p.species !== 1) return false;
+      const s = simInfo.get(p.id);
+      if (s.ageIdx < 4) return false;
+      if ((ms.ageIdx >= 5) !== (s.ageIdx >= 5)) return false; // teens only with teens
+      if (ageMode === 'same' && s.ageIdx !== ms.ageIdx) return false;
+      if (ageMode === 'near' && Math.abs(s.ageIdx - ms.ageIdx) > 1) return false;
+      if (sexMode === 'opp' && (p.sex === me.sex || p.sex === 'U')) return false;
+      if (sexMode === 'same' && p.sex !== me.sex) return false;
+      if (free && (s.mar === 'married' || s.mar === 'engaged')) return false;
+      if (otherHH && ms.hh && s.hh && ms.hh.id === s.hh.id) return false;
+      if (townMode === 'same' && (!ms.town || s.town !== ms.town)) return false;
+      if (bloodRelated(matchId, p.id, blood)) return false;
+      return true;
+    });
+    const nm = (p) => (p.last || '') + (p.first || '');
+    L.sort((a, b) => Math.abs(simInfo.get(a.id).ageIdx - ms.ageIdx) - Math.abs(simInfo.get(b.id).ageIdx - ms.ageIdx)
+      || (simInfo.get(b.id).town === ms.town) - (simInfo.get(a.id).town === ms.town) || nm(a).localeCompare(nm(b)));
+    $('mCount').textContent = X(`找到 ${L.length} 个候选，同年龄段和同城镇的排在前面`, `${num(L.length, 'match', 'matches')}. Same life stage and same town come first.`);
+    $('mBody').innerHTML = L.slice(0, 500).map(p => {
+      const s = simInfo.get(p.id);
+      return `<tr><td><span class="namelink" data-focus="${p.id}">${esc(nameOf(p))}</span></td><td>${sexLabel[p.sex] || ''}</td><td>${esc(tr(p.age))}</td><td>${kindCell(p)}</td><td class="sm">${marText(p.id)}</td>`
+        + `<td>${s.hh ? `<span class="namelink" data-hh="${s.hh.id}">${esc(s.hh.name || X('(无名)', '(unnamed)'))}</span>` : ''}</td><td>${addrText(s)}</td></tr>`;
+    }).join('');
+  }
+  ['mAge', 'mSex', 'mBlood', 'mTown', 'mFree', 'mOtherHH'].forEach(id => $(id).addEventListener('change', renderMatch));
+  $('mSearch').addEventListener('input', () => {
+    const q = $('mSearch').value.trim().toLowerCase();
+    const box = $('mPick');
+    if (!q) { box.style.display = 'none'; return; }
+    const hits = [...model.people.values()].filter(p => p.inSave && !p.dead && (simInfo.get(p.id) || {}).ageIdx >= 4 && nameOf(p).toLowerCase().includes(q)).slice(0, 40);
+    box.innerHTML = hits.map(p => `<div data-id="${p.id}">${esc(nameOf(p))} <span style="color:var(--muted);font-size:12px">${esc([tr(p.age), tr(MAR_LABEL[simInfo.get(p.id).mar])].join(' · '))}</span></div>`).join('') || '<div style="cursor:default;color:var(--muted)">' + X('没有找到', 'Nothing found') + '</div>';
+    box.style.display = 'block';
+  });
+  $('mPick').addEventListener('click', (e) => { const d = e.target.closest('[data-id]'); if (!d) return; $('mPick').style.display = 'none'; $('mSearch').value = ''; setMatch(d.dataset.id); });
+  document.querySelector('[data-panel=sims]').addEventListener('click', (e) => {
+    const m = e.target.closest('[data-match]');
+    if (m) { setMatch(m.dataset.match); $('matchCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    const h = e.target.closest('[data-hh]');
+    if (h) { hhOnly = h.dataset.hh; renderHH(); showTab('hh'); return; }
+    const f = e.target.closest('[data-focus]');
+    if (f) { showTab('tree'); setFocus(f.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+
+  // minimal stored zip (used where only .zip downloads are allowed)
+  const crcT = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  // ================= family archive: storage, panel, notes =================
+  const DB = 'sims4-viewer', STORE = 'saves';
+  function idb() { return new Promise((res, rej) => { try { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } }); }
+  async function idbDo(mode, fn) { const db = await idb(); return new Promise((res, rej) => { const tx = db.transaction(STORE, mode); const r = fn(tx.objectStore(STORE)); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }); }
+  async function saveArchive() { try { await idbDo('readwrite', st => st.put(archive, 'archive')); } catch (e) { console.warn('archive not saved', e); } }
+  function renderArchive() {
+    const recs = Object.values(archive.sims), saves = Object.values(archive.saves);
+    if (!recs.length) { $('archInfo').textContent = X('档案还是空的。读取一个存档后会自动建立。', 'The archive is empty. It starts when you read a save.'); $('archSavesBody').innerHTML = ''; return; }
+    const named = recs.filter(r => r.first).length, last = S4A.maxDay(archive);
+    const when = archive.updated ? new Date(archive.updated).toLocaleString(X('zh-CN', 'en-CA'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    $('archInfo').innerHTML = X(`档案里有 <b>${named}</b> 个有名字的人，来自 ${saves.length} 个存档，最新到${S4A.fmtDay(last)}（${S4A.fmtYear(last)}）。更新于 ${when}。`,
+      `The archive holds <b>${named}</b> named Sims from ${saves.length} ${saves.length === 1 ? 'save' : 'saves'}, up to ${S4A.fmtDay(last)} (${S4A.fmtYear(last)}). Updated ${when}`);
+    $('archSavesBody').innerHTML = saves.map(v => `<tr><td>${esc(v.name || '')}</td><td class="sm">${esc(v.file || '')}</td><td class="num">${Math.floor(v.firstLocal) + 1}${X(' 到 ', ' to ')}${Math.floor(v.lastLocal) + 1}</td>`
+      + `<td class="num"><input class="daynum" type="number" step="1" data-guid="${esc(v.guid)}" value="${Math.round(v.offset)}"></td></tr>`).join('');
+  }
+  function rebuild() { if (!raw) return; model = S4A.toModel(archive, raw); showStats(); refresh(); indexModel(); computeGens(); initWorld(); initSims(); renderTree(); renderLegacy(); }
+  $('archSavesBody').addEventListener('change', async (e) => {
+    const inp = e.target.closest('[data-guid]'); if (!inp) return;
+    const v = archive.saves[inp.dataset.guid]; if (!v) return;
+    const delta = (+inp.value || 0) - v.offset; v.offset = +inp.value || 0;
+    for (const r of Object.values(archive.sims)) {
+      if (r.lastSave === v.guid || ((r.saves || []).length === 1 && r.saves[0] === v.guid)) {
+        if (r.deathDay != null) r.deathDay += delta;
+        if (r.firstSeen != null) r.firstSeen += delta; if (r.lastSeen != null) r.lastSeen += delta;
+        for (const k in r.stageStart) r.stageStart[k] += delta;
+      }
+    }
+    await saveArchive(); renderArchive(); rebuild();
+  });
+  $('archExport').onclick = async () => {
+    const text = JSON.stringify(archive);
+    const name = 'sims4-family-archive-' + new Date().toISOString().slice(0, 10) + '.json';
+    track('archive-export', '存档查看器：导出档案');
+    if (downloads) {
+      try { await downloads.save({ filename: name, data: text }); status(X('已导出档案 ', 'Archive exported: ') + name); }
+      catch (e) { if (e && e.code !== 'declined') status(X('导出失败：', 'Could not export: ') + (e.message || e.code), true); }
+      return;
+    }
+    const a = document.createElement('a'); a.download = name;
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+  $('archImport').onclick = () => $('archFile').click();
+  $('archFile').onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const A = JSON.parse(await f.text());
+      if (!A || !A.sims || !A.saves) throw new Error(X('不是家族档案文件', 'not a family archive file'));
+      archive = Object.assign(S4A.empty(), A);
+      await saveArchive(); renderArchive(); rebuild();
+      status(X('已导入档案：', 'Archive imported: ') + f.name);
+    } catch (err) { status(X('导入失败：', 'Could not import: ') + err.message, true); }
+    e.target.value = '';
+  };
+  let clearArmed = false;
+  $('archClear').onclick = async () => {
+    if (!clearArmed) { clearArmed = true; $('archClear').textContent = X('再点一次确认清空', 'Click again to clear'); setTimeout(() => { clearArmed = false; $('archClear').textContent = X('清空档案', 'Clear archive'); }, 4000); return; }
+    clearArmed = false; $('archClear').textContent = X('清空档案', 'Clear archive');
+    archive = S4A.empty(); await saveArchive(); renderArchive(); status(X('档案已清空。', 'Archive cleared.'));
+  };
+  (async () => {
+    try { const A = await idbDo('readonly', st => st.get('archive')); if (A && A.sims) archive = Object.assign(S4A.empty(), A); } catch (e) { /* storage unavailable */ }
+    renderArchive();
+  })();
+
+  // life details and notes for the Sim in the centre of the tree
+  function lifeLines(p) {
+    const r = p.rec; if (!r) return '';
+    const out = [], b = S4A.birthDay(r), dd = S4A.deathDay(r);
+    if (b) out.push(X('出生：', 'Born: ') + S4A.fmtDay(b.day) + X(`（${S4A.fmtYear(b.day)}）`, ` (${S4A.fmtYear(b.day)})`) + (b.manual ? X('，手动填写', ', entered by hand') : ''));
+    const stages = S4A.STAGES.filter(st => r.stageStart && r.stageStart[st] != null);
+    if (stages.length) out.push(X('进入各年龄段：', 'Life stages began: ') + stages.map(st => `${tr(st)} ${S4A.fmtDay(r.stageStart[st])}`).join(LIST()));
+    if (p.dead) out.push(X('去世：', 'Died: ') + (dd != null ? S4A.fmtDay(dd) + X(`（${S4A.fmtYear(dd)}）`, ` (${S4A.fmtYear(dd)})`) : X('日期不详', 'date unknown')));
+    if (b && dd != null) out.push(X(`享年约 ${Math.round(dd - b.day)} 天`, `Lived about ${Math.round(dd - b.day)} days`));
+    if (r.firstSeen != null) out.push(X('档案记录：', 'In the archive: ') + S4A.fmtDay(r.firstSeen) + X(' 到 ', ' to ') + S4A.fmtDay(r.lastSeen) + (!p.inSave ? X('，之后被游戏清除', ', then removed by the game') : ''));
+    if (r.careers && r.careers.length) out.push(X('职业编号：', 'Career IDs: ') + r.careers.map(c => `${c.id}${X('（等级 ', ' (level ')}${c.level}${X('）', ')')}`).join(LIST()));
+    return out.map(x => `<div>${esc(x)}</div>`).join('');
+  }
+  function renderTreeEdit() {
+    const box = $('treeEdit'); if (!box) return;
+    const p = focusId && model && model.people.get(focusId);
+    if (!p || !p.rec) { box.innerHTML = ''; return; }
+    const r = p.rec;
+    box.innerHTML = `<div><textarea id="noteBox" placeholder="${esc(X('给 ' + nameOf(p) + ' 写说明，比如继承情况、封号、重要事件…', 'Notes on ' + nameOf(p) + ', such as heir status, titles or key events…'))}">${esc(r.note || '')}</textarea></div>`
+      + `<div class="life">${lifeLines(p)}<div style="margin-top:4px">${X('手动出生天', 'Birth day')} <input type="number" id="mBirth" value="${r.manualBirth ?? ''}"> ${X('去世天', 'Death day')} <input type="number" id="mDeath" value="${r.manualDeath ?? ''}"></div></div>`;
+    let t = null;
+    $('noteBox').oninput = () => { r.note = $('noteBox').value; clearTimeout(t); t = setTimeout(saveArchive, 600); };
+    const val = (v) => (v === '' ? null : +v);
+    $('mBirth').onchange = () => { r.manualBirth = val($('mBirth').value); saveArchive(); renderTreeEdit(); };
+    $('mDeath').onchange = () => { r.manualDeath = val($('mDeath').value); saveArchive(); renderTreeEdit(); };
+  }
+
+  // ================= legacy: founder, generations, heirs =================
+  let genOf = new Map();
+  const genLabel = (g) => X(`第 ${g} 代`, `Gen ${g}`);
+  const heirOfGen = (g) => (g === 1 ? archive.founder : (archive.heirs || {})[g]);
+  const heirGen = (id) => { if (!id) return 0; for (const [g, k] of Object.entries(archive.heirs || {})) if (k === id) return +g; return 0; };
+  function computeGens() {
+    genOf = new Map();
+    if (!model) return;
+    for (const p of model.people.values()) p.legacyNote = '';
+    const f = archive.founder;
+    if (!f || !model.people.has(f)) return;
+    genOf.set(f, 1);
+    let cur = [f];
+    for (let g = 2; cur.length && g < 60; g++) {
+      const next = [];
+      for (const x of cur) for (const c of kids.get(x) || []) if (!genOf.has(c)) { genOf.set(c, g); next.push(c); }
+      cur = next;
+    }
+    // drop heirs who are no longer in the founder's line
+    for (const [g, k] of Object.entries(archive.heirs || {})) if (genOf.get(k) !== +g) delete archive.heirs[g];
+    for (const [k, g] of genOf) {
+      const p = model.people.get(k); if (!p) continue;
+      p.legacyNote = X('十代挑战：', 'Legacy: ') + (g === 1 ? X('始祖', 'founder') : genLabel(g) + (heirOfGen(g) === k ? X('继承人', ' heir') : ''));
+    }
+  }
+  function legacyButtons(p) {
+    const b = [];
+    if (archive.founder === p.id) b.push(`<button class="ghost" data-lg="unfounder">${X('取消始祖', 'Remove as founder')}</button>`);
+    else if (!archive.founder) b.push(`<button class="btn-s" data-lg="founder">${X('设为始祖', 'Set as founder')}</button>`);
+    const g = genOf.get(p.id);
+    if (g && g > 1) {
+      if (heirOfGen(g) === p.id) b.push(`<button class="ghost" data-lg="unheir">${X('取消继承人', 'Remove as heir')}</button>`);
+      else b.push(`<button class="btn-s" data-lg="heir">${X(`设为第 ${g} 代继承人`, `Set as gen ${g} heir`)}</button>`);
+    }
+    return b.join('');
+  }
+  async function legacyAction(act, id) {
+    archive.heirs = archive.heirs || {};
+    if (act === 'founder') { archive.founder = id; }
+    else if (act === 'unfounder') { archive.founder = null; archive.heirs = {}; }
+    else if (act === 'heir') { const g = genOf.get(id); if (g) archive.heirs[g] = id; }
+    else if (act === 'unheir') { const g = heirGen(id); if (g) delete archive.heirs[g]; }
+    await saveArchive();
+    computeGens(); renderTree(); renderLegacy();
+  }
+
+  function lifeShort(p) {
+    const r = p.rec || {}, b = S4A.birthDay(r), d = S4A.deathDay(r);
+    const out = [];
+    if (b) out.push(X('生于', 'born ') + S4A.fmtDay(b.day));
+    if (p.dead) out.push(d != null ? X('卒于', 'died ') + S4A.fmtDay(d) : X('已去世', 'deceased'));
+    if (b && d != null) out.push(X(`享年 ${Math.round(d - b.day)} 天`, `lived ${Math.round(d - b.day)} days`));
+    return out;
+  }
+  const link = (id) => `<span class="namelink" data-focus="${id}">${esc(nameOf(model.people.get(id)))}</span>`;
+  function partnersAll(id) { return [...new Set([...(spouseMap.get(id) || []), ...(exMap.get(id) || [])])]; }
+
+  function legacyData() {
+    const max = Math.max(0, ...genOf.values());
+    const byGen = new Map();
+    for (const [k, g] of genOf) (byGen.get(g) || byGen.set(g, []).get(g)).push(k);
+    const rows = [];
+    for (let g = 1; g <= max; g++) {
+      const heir = heirOfGen(g);
+      const people = byGen.get(g) || [];
+      const p = heir && model.people.get(heir);
+      rows.push({ g, heir, p, people, partners: heir ? partnersAll(heir) : [], kids: heir ? (kids.get(heir) || []) : [],
+        sibs: heir ? people.filter(x => x !== heir) : people });
+    }
+    return rows;
+  }
+
+  function renderLegacy() {
+    if (!$('lgList')) return;
+    const show = (on) => { $('lgActs').style.display = on ? '' : 'none'; };
+    if (!model) { $('lgEmpty').textContent = X('先读取存档。', 'Read a save first.'); $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return; }
+    if (!archive.founder || !model.people.has(archive.founder)) {
+      $('lgEmpty').textContent = X('还没有设始祖。在“族谱”里点第一代的小人，再点下面信息栏里的“设为始祖”。', 'No founder yet. In the Family Tree tab, click the first Sim of your legacy, then click “Set as founder” in the bar below the tree.');
+      $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return;
+    }
+    $('lgEmpty').textContent = ''; show(true);
+    const rows = legacyData();
+    const heirsSet = rows.filter(r => r.heir).length;
+    const lastHeirGen = Math.max(...rows.filter(r => r.heir).map(r => r.g));
+    $('lgHead').innerHTML = `<span>${X('始祖：', 'Founder: ')}<b>${link(archive.founder)}</b></span>`
+      + `<span>${X(`已传 <b>${lastHeirGen}</b> 代`, `<b>${lastHeirGen}</b> generations so far`)}</span>`
+      + `<span>${X(`后代共 ${genOf.size - 1} 人`, `${genOf.size - 1} descendants`)}</span>`
+      + `<span>${X(`已标继承人 ${heirsSet} / ${rows.length} 代`, `Heirs marked: ${heirsSet} of ${rows.length} generations`)}</span>`;
+    $('lgList').innerHTML = rows.map(r => {
+      let main;
+      if (r.p) {
+        const meta = [sexLabel[r.p.sex], tr(r.p.age), kindText(r.p), ...lifeShort(r.p)].filter(Boolean).join(' · ');
+        main = `<div class="heir"><span class="crown">${r.g === 1 ? '' : '♛'}</span>${link(r.heir)}${r.p.dead ? ' ✝' : ''}${r.p.archived ? ` <span class="chip grey">${X('已清除', 'Removed')}</span>` : ''}</div>`
+          + `<div class="meta">${esc(meta)}</div>`
+          + `<div class="others">`
+          + (r.partners.length ? `<div><span class="k">${X('配偶', 'Partners')}</span>${r.partners.map(link).join(LIST())}</div>` : '')
+          + (r.kids.length ? `<div><span class="k">${X('子女', 'Children')}</span>${r.kids.map(link).join(LIST())}</div>` : '')
+          + (r.sibs.length ? `<div><span class="k">${X('本代其他人', 'Others in this gen')}</span>${r.sibs.slice(0, 30).map(link).join(LIST())}${r.sibs.length > 30 ? X(` 等 ${r.sibs.length} 人`, ` and ${r.sibs.length - 30} more`) : ''}</div>` : '')
+          + `</div>`;
+      } else {
+        const prev = heirOfGen(r.g - 1);
+        const cands = prev ? (kids.get(prev) || []).filter(x => genOf.get(x) === r.g) : [];
+        main = `<div class="heir">${X('还没有指定继承人', 'No heir marked yet')}</div>`
+          + `<div class="others">`
+          + (cands.length ? `<div><span class="k">${X('上一代继承人的子女', 'Children of the last heir')}</span>${cands.map(c => `${link(c)} <button class="btn-s" data-setheir="${c}">${X('设为继承人', 'Make heir')}</button>`).join(' ')}</div>` : '')
+          + (r.people.length && !cands.length ? `<div><span class="k">${X('本代的人', 'Sims in this gen')}</span>${r.people.slice(0, 30).map(c => `${link(c)} <button class="btn-s" data-setheir="${c}">${X('设为继承人', 'Make heir')}</button>`).join(' ')}</div>` : '')
+          + `</div>`;
+      }
+      const note = (archive.genNotes || {})[r.g] || '';
+      return `<div class="gen ${r.p ? '' : 'nohe'}"><div class="gn">${genLabel(r.g)}<small>${X(`${r.people.length} 人`, num(r.people.length, 'Sim', 'Sims'))}</small></div>`
+        + `<div>${main}<textarea data-gnote="${r.g}" placeholder="${esc(X(`写下第 ${r.g} 代的故事…`, `Notes on generation ${r.g}…`))}">${esc(note)}</textarea></div></div>`;
+    }).join('');
+  }
+  $('lgList').addEventListener('click', (e) => {
+    const h = e.target.closest('[data-setheir]'); if (h) { legacyAction('heir', h.dataset.setheir); return; }
+    const f = e.target.closest('[data-focus]'); if (f) { showTab('tree'); setFocus(f.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
+  $('lgHead').addEventListener('click', (e) => { const f = e.target.closest('[data-focus]'); if (f) { showTab('tree'); setFocus(f.dataset.focus); } });
+  let gnTimer = null;
+  $('lgList').addEventListener('input', (e) => {
+    const t = e.target.closest('[data-gnote]'); if (!t) return;
+    archive.genNotes = archive.genNotes || {}; archive.genNotes[t.dataset.gnote] = t.value;
+    clearTimeout(gnTimer); gnTimer = setTimeout(saveArchive, 600);
+  });
+
+  function legacyTable() {
+    const head = [X('代', 'Generation'), X('继承人', 'Heir'), X('性别', 'Sex'), X('出生', 'Born'), X('去世', 'Died'), X('配偶', 'Partners'), X('子女数', 'Children'), X('本代人数', 'Sims in gen'), X('说明', 'Notes')];
+    const rows = legacyData().map(r => {
+      const p = r.p, rec = (p && p.rec) || {}, b = S4A.birthDay(rec), d = S4A.deathDay(rec);
+      return [r.g, p ? nameOf(p) : '', p ? (sexLabel[p.sex] || '') : '', b ? Math.floor(b.day) + 1 : '', d != null ? Math.floor(d) + 1 : (p && p.dead ? '?' : ''),
+        r.partners.map(x => nameOf(model.people.get(x))).join(' / '), r.kids.length || '', r.people.length, ((archive.genNotes || {})[r.g] || '').replace(/[\r\n]+/g, ' ')];
+    });
+    return [head, ...rows];
+  }
+  $('lgCopy').onclick = async () => {
+    const lines = [X('十代挑战传承', 'Legacy line') + '  ' + X('始祖：', 'Founder: ') + nameOf(model.people.get(archive.founder)), ''];
+    for (const r of legacyData()) {
+      const p = r.p;
+      lines.push(genLabel(r.g) + '：' + (p ? nameOf(p) + (p.dead ? ' ✝' : '') : X('（未指定）', '(not set)'))
+        + (r.partners.length ? X('，配偶 ', ', partner ') + r.partners.map(x => nameOf(model.people.get(x))).join(X('、', ', ')) : '')
+        + (r.kids.length ? X(`，子女 ${r.kids.length} 人`, `, ${num(r.kids.length, 'child', 'children')}`) : ''));
+      const n = (archive.genNotes || {})[r.g]; if (n) lines.push('  ' + n.replace(/[\r\n]+/g, ' '));
+    }
+    try { await navigator.clipboard.writeText(lines.join('\n')); $('lgMsg').textContent = X('已复制', 'Copied'); }
+    catch (e) { $('lgMsg').textContent = X('浏览器不允许复制', 'The browser blocked copying'); }
+    setTimeout(() => { $('lgMsg').textContent = ''; }, 2500);
+  };
+  $('lgCsv').onclick = async () => {
+    const csv = '\uFEFF' + legacyTable().map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const name = 'sims4-legacy.csv';
+    if (downloads) { try { await downloads.save({ filename: name, data: csv }); } catch (e) { /* declined */ } return; }
+    const a = document.createElement('a'); a.download = name;
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+
+  function zip(name, bytes) {
+    let crc = 0xFFFFFFFF; for (const b of bytes) crc = crcT[(crc ^ b) & 0xFF] ^ (crc >>> 8); crc = (crc ^ 0xFFFFFFFF) >>> 0;
+    const nm = new TextEncoder().encode(name);
+    const loc = new DataView(new ArrayBuffer(30)); loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true);
+    loc.setUint32(14, crc, true); loc.setUint32(18, bytes.length, true); loc.setUint32(22, bytes.length, true); loc.setUint16(26, nm.length, true);
+    const cen = new DataView(new ArrayBuffer(46)); cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true); cen.setUint16(8, 0x0800, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, bytes.length, true); cen.setUint32(24, bytes.length, true); cen.setUint16(28, nm.length, true);
+    const locLen = 30 + nm.length + bytes.length;
+    const end = new DataView(new ArrayBuffer(22)); end.setUint32(0, 0x06054b50, true); end.setUint16(8, 1, true); end.setUint16(10, 1, true);
+    end.setUint32(12, 46 + nm.length, true); end.setUint32(16, locLen, true);
+    return new Blob([loc, nm, bytes, cen, nm, end]);
+  }
+
+  // ===== 上一步 =====
+  // 每次点击前先记下正在看的内容。点完以后内容变了，就把之前的存进 trail。
+  const trail = [];
+  const curTab = () => document.querySelector('#tabs button.on').dataset.tab;
+  const snap = () => ({ tab: curTab(), focusId, simOnly, hhOnly, matchId, town: $('lTown').value, zoom, y: scrollY, tx: $('treewrap').scrollLeft, ty: $('treewrap').scrollTop });
+  const showBack = () => { $('goBack').disabled = !trail.length; };
+  function clearTrail() { trail.length = 0; showBack(); }
+  $('result').addEventListener('click', (e) => {
+    if (!model || e.target.closest('#goBack')) return;
+    const was = snap();
+    setTimeout(() => {
+      const now = snap();
+      if (!['tab', 'focusId', 'simOnly', 'hhOnly', 'matchId', 'town'].some(k => was[k] !== now[k])) return;
+      trail.push(was); if (trail.length > 100) trail.shift();
+      showBack();
+    }, 0);
+  }, true);
+  $('goBack').onclick = () => {
+    const to = trail.pop(); if (!to) return;
+    const was = snap();
+    ({ focusId, simOnly, hhOnly, matchId, zoom } = to);
+    if (to.town !== was.town) { $('lTown').value = to.town; renderLots(); }
+    if (to.hhOnly !== was.hhOnly) renderHH();
+    if (to.simOnly !== was.simOnly) renderSims();
+    if (to.matchId !== was.matchId) {
+      if (to.matchId) setMatch(to.matchId);
+      else { $('mChosen').textContent = X('先搜索选择一个小人。', 'Search for a Sim first.'); $('mBody').innerHTML = ''; $('mCount').textContent = ''; }
+    }
+    showTab(to.tab);
+    if (to.tab === 'tree') { renderTree(); $('treewrap').scrollLeft = to.tx; $('treewrap').scrollTop = to.ty; }
+    window.scrollTo({ top: to.y, behavior: 'instant' });
+    showBack();
+  };
+
+  // 切换语言：网页文字换掉，已读取的存档、筛选和当前小人都保留
+  $('lang').onclick = () => {
+    LANG = LANG === 'en' ? 'zh' : 'en';
+    try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+    applyStatic();
+    ['pick', 'tpick', 'mPick'].forEach(id => { $(id).style.display = 'none'; });
+    if (!model) { if (!$('status').classList.contains('err')) status(''); return; }
+    const keep = ['lTown', 'sAge', 'sTown'].map(id => [id, $(id).value]), m = matchId, so = simOnly, ho = hhOnly;
+    if (doneMsg) status(doneMsg());
+    renderArchive();
+    showStats(); showChosen(); refresh(); initWorld(); initSims(); renderTreeEdit(); renderLegacy();
+    keep.forEach(([id, v]) => { $(id).value = v; });
+    simOnly = so; hhOnly = ho;
+    renderLots(); renderHH(); renderSims(); if (m) setMatch(m);
+    if (document.querySelector('[data-panel=tree]').classList.contains('on')) renderTree();
+  };
+
+  let downloads = null;
+  if (window.claude && window.claude.use) window.claude.use('downloads').then(d => { downloads = d; }).catch(() => {});
+
+  $('dl').onclick = async () => {
+    const keep = current();
+    track('save-export-ged', '存档查看器：导出 GEDCOM');
+    const text = S4G.gedcom(model, keep, { file: fileName });
+    let base = fileName || 'sims4';
+    if (opts().scope === 'family' && rootId) base += '_' + (model.people.get(rootId).last || 'family');
+    if (downloads) {
+      try {
+        await downloads.save({ filename: base + '.zip', data: zip(base + '.ged', new TextEncoder().encode(text)) });
+        status(X('已保存 ' + base + '.zip，解压后就是 ' + base + '.ged', 'Saved ' + base + '.zip. Unzip it to get ' + base + '.ged'));
+      } catch (e) {
+        if (e && e.code !== 'declined') status(X('保存失败：' + (e.message || e.code), 'Could not save: ' + (e.message || e.code)), true);
+      }
+      return;
+    }
+    const a = document.createElement('a');
+    a.download = base + '.ged';
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }));
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
+})();
+</script>
+<!-- 返回主页按钮：只在单独打开这个页面时显示，在主页里打开时不显示 -->
+<a id="dz-home" href="https://daisukez665.github.io/" hidden
+   style="position:fixed;left:14px;bottom:14px;z-index:9999;padding:7px 14px;border-radius:999px;background:var(--blue);color:var(--on);font:600 14px/1.2 -apple-system,'PingFang SC','Microsoft YaHei',sans-serif;text-decoration:none;box-shadow:0 3px 12px rgba(0,0,0,.18)"></a>
+<script>
+(function () {
+  var a = document.getElementById("dz-home");
+  var framed = false;
+  try { framed = window.self !== window.top; } catch (e) { framed = true; }
+  if (framed) return;
+  function cur() {
+    var l = (document.documentElement.lang || "").toLowerCase();
+    return l.indexOf("zh") === 0 ? "zh" : l.indexOf("fr") === 0 ? "fr" : "en";
+  }
+  var TXT = { zh: "← 返回主页", en: "← Home", fr: "← Accueil" };
+  function paint() { a.textContent = TXT[cur()]; }
+  paint();
+  a.hidden = false;
+  a.style.display = "inline-block";
+  new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  a.addEventListener("click", function () { try { localStorage.setItem("lang", cur()); } catch (e) {} });
+})();
+</script>
+</body>
+</html>
