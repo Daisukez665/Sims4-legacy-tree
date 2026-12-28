@@ -130,6 +130,7 @@
   .gen .others .k { color: var(--muted); margin-right: 4px; }
   .gen textarea { width: 100%; min-height: 40px; margin-top: 6px; font: inherit; font-size: 13.5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); resize: vertical; }
   .gen.nohe .heir { color: var(--muted); font-weight: 400; }
+  .lgbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
   .lgacts { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
   .linkbox { margin-top: 14px; padding: 14px; border: 2px solid var(--accent); border-radius: 14px; }
   .linkbox h2 { margin-bottom: 4px; }
@@ -262,6 +263,7 @@ function track(name, title) {
     <div class="panel" data-panel="legacy">
       <div class="card" id="legacyCard">
         <h2>传承家族</h2>
+        <div id="lgBar" class="row lgbar"></div>
         <div id="lgEmpty" class="hint"></div>
         <div id="lgHead" class="lghead"></div>
         <div id="lgList"></div>
@@ -1594,7 +1596,7 @@ const S4A = (() => {
       $('result').classList.remove('hidden');
       $('loader').classList.add('done');
       clearTrail();
-      indexModel(); computeGens(); zoom = 1; focusId = (archive.founder && model.people.has(archive.founder)) ? archive.founder : pickDefaultFocus(); initWorld(); initSims(); showTab(archive.founder ? 'legacy' : 'tree');
+      indexModel(); computeGens(); zoom = 1; focusId = (LG().founder && model.people.has(LG().founder)) ? LG().founder : pickDefaultFocus(); initWorld(); initSims(); showTab(LG().founder ? 'legacy' : 'tree');
       const st = res.stats;
       doneMsg = () => X('读取完成：', 'Loaded: ') + file.name + X(`。档案新增 ${st.added} 人` + (st.linked ? `，合并 ${st.linked} 人` : ''), `. ${st.added} added to the archive` + (st.linked ? `, ${st.linked} merged` : ''));
       status(doneMsg());
@@ -1851,7 +1853,7 @@ const S4A = (() => {
     let clipN = 0;
     for (const c of cards) {
       const p = model.people.get(c.id);
-      const g = genOf.get(c.id), heirG = heirGen(c.id), isF = archive.founder === c.id, mainLine = isF || !!heirG;
+      const g = genOf.get(c.id), heirG = heirGen(c.id), isF = LG().founder === c.id, mainLine = isF || !!heirG;
       const sexCol = p.sex === 'M' ? '#2f6fe0' : p.sex === 'F' ? '#e0559a' : col('--muted');
       const fill = c.focus ? col('--soft') : col('--card');
       const stroke = c.focus ? col('--accent') : (isF || heirG) ? '#d4a20f' : col('--line');
@@ -2310,7 +2312,7 @@ const S4A = (() => {
       $('result').classList.remove('hidden');
       $('loader').classList.add('done');
       clearTrail();
-      indexModel(); computeGens(); zoom = 1; focusId = (archive.founder && model.people.has(archive.founder)) ? archive.founder : pickDefaultFocus(); initWorld(); initSims(); showTab(archive.founder ? 'legacy' : 'tree');
+      indexModel(); computeGens(); zoom = 1; focusId = (LG().founder && model.people.has(LG().founder)) ? LG().founder : pickDefaultFocus(); initWorld(); initSims(); showTab(LG().founder ? 'legacy' : 'tree');
       doneMsg = () => X('已打开保存的档案。城镇、用地和家庭要读取存档后才有。', 'Opened your saved archive. Towns, lots and households appear after you read a save.');
       status(doneMsg());
     } catch (e) { console.warn('archive view', e); model = null; $('result').classList.add('hidden'); $('loader').classList.remove('done'); }
@@ -2453,7 +2455,7 @@ const S4A = (() => {
   function openCard(id) {
     const p = model && model.people.get(id); if (!p) return;
     cardId = id;
-    const r = p.rec || null, g = genOf.get(id), hg = heirGen(id), isF = archive.founder === id;
+    const r = p.rec || null, g = genOf.get(id), hg = heirGen(id), isF = LG().founder === id;
     const s = simInfo.get(id);
     const sub = [sexLabel[p.sex], tr(p.age), kindText(p), p.archived ? X('已被游戏清除', 'Removed by the game') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
     const where = [s && s.hh ? (s.hh.name || '') : p.household, s && s.lot ? trName(s.lot.name) : ''].filter(Boolean).join(' · ');
@@ -2596,13 +2598,54 @@ const S4A = (() => {
   // ================= legacy: founder, generations, heirs =================
   let genOf = new Map();
   const genLabel = (g) => X(`第 ${g} 代`, `Gen ${g}`);
-  const heirOfGen = (g) => (g === 1 ? archive.founder : (archive.heirs || {})[g]);
-  const heirGen = (id) => { if (!id) return 0; for (const [g, k] of Object.entries(archive.heirs || {})) if (k === id) return +g; return 0; };
+  // several legacies (dynasties) in one archive; LG() is the one shown now
+  function LG() {
+    const A = archive;
+    if (!Array.isArray(A.legacies)) {
+      A.legacies = [{ id: 'L1', name: '', founder: A.founder || null, heirs: A.heirs || {}, genNotes: A.genNotes || {} }];
+      delete A.founder; delete A.heirs; delete A.genNotes;
+    }
+    if (!A.legacies.length) A.legacies.push({ id: 'L1', name: '', founder: null, heirs: {}, genNotes: {} });
+    let L = A.legacies.find(x => x.id === A.curLegacy);
+    if (!L) { L = A.legacies[0]; A.curLegacy = L.id; }
+    return L;
+  }
+  const legacyName = (L) => L.name || (L.founder && model && model.people.get(L.founder) ? X(`${model.people.get(L.founder).last || nameOf(model.people.get(L.founder))}家`, `The ${model.people.get(L.founder).last || nameOf(model.people.get(L.founder))} family`) : X('新的传承家族', 'New legacy'));
+  function renderLegacyBar() {
+    const box = $('lgBar'); if (!box) return;
+    const cur = LG();
+    box.innerHTML = archive.legacies.map(L => `<button class="${L.id === cur.id ? 'btn-s' : 'ghost'}" data-lgpick="${L.id}">${esc(legacyName(L))}</button>`).join('')
+      + `<button class="ghost" data-lgbar="new">${X('＋ 新建传承家族', '+ New legacy')}</button>`
+      + `<button class="ghost" data-lgbar="rename">${X('改名', 'Rename')}</button>`
+      + (cur.founder ? `<button class="ghost" data-lgbar="clear">${X('清除始祖', 'Clear founder')}</button>` : '')
+      + (archive.legacies.length > 1 ? `<button class="ghost" data-lgbar="delete">${X('删除这个传承家族', 'Delete this legacy')}</button>` : '');
+  }
+  let lgDelArmed = false;
+  $('lgBar').addEventListener('click', async (e) => {
+    const pk = e.target.closest('[data-lgpick]');
+    if (pk) { LG(); archive.curLegacy = pk.dataset.lgpick; lgDelArmed = false; await saveArchive(); afterLegacyChange(); return; }
+    const b = e.target.closest('[data-lgbar]'); if (!b) return;
+    const act = b.dataset.lgbar, L = LG();
+    if (act === 'new') {
+      const id = 'L' + Date.now().toString(36);
+      archive.legacies.push({ id, name: '', founder: null, heirs: {}, genNotes: {} }); archive.curLegacy = id;
+    } else if (act === 'rename') {
+      const v = prompt(X('传承家族的名字', 'Name of this legacy'), legacyName(L)); if (v === null) return; L.name = v.trim();
+    } else if (act === 'clear') { L.founder = null; L.heirs = {}; }
+    else if (act === 'delete') {
+      if (!lgDelArmed) { lgDelArmed = true; b.textContent = X('再点一次确认删除', 'Click again to delete'); return; }
+      lgDelArmed = false; archive.legacies = archive.legacies.filter(x => x.id !== L.id); archive.curLegacy = null;
+    }
+    await saveArchive(); afterLegacyChange();
+  });
+  function afterLegacyChange() { computeGens(); renderLegacyBar(); renderLegacy(); renderTree(); if (typeof renderTreeInfo === 'function') renderTreeInfo(); }
+  const heirOfGen = (g) => (g === 1 ? LG().founder : (LG().heirs || {})[g]);
+  const heirGen = (id) => { if (!id) return 0; for (const [g, k] of Object.entries(LG().heirs || {})) if (k === id) return +g; return 0; };
   function computeGens() {
     genOf = new Map();
     if (!model) return;
     for (const p of model.people.values()) p.legacyNote = '';
-    const f = archive.founder;
+    const f = LG().founder;
     if (!f || !model.people.has(f)) return;
     genOf.set(f, 1);
     let cur = [f];
@@ -2612,7 +2655,7 @@ const S4A = (() => {
       cur = next;
     }
     // drop heirs who are no longer in the founder's line
-    for (const [g, k] of Object.entries(archive.heirs || {})) if (genOf.get(k) !== +g) delete archive.heirs[g];
+    for (const [g, k] of Object.entries(LG().heirs || {})) if (genOf.get(k) !== +g) delete LG().heirs[g];
     for (const [k, g] of genOf) {
       const p = model.people.get(k); if (!p) continue;
       p.legacyNote = X('十代挑战：', 'Legacy: ') + (g === 1 ? X('始祖', 'founder') : genLabel(g) + (heirOfGen(g) === k ? X('继承人', ' heir') : ''));
@@ -2620,8 +2663,8 @@ const S4A = (() => {
   }
   function legacyButtons(p) {
     const b = [];
-    if (archive.founder === p.id) b.push(`<button class="ghost" data-lg="unfounder">${X('取消始祖', 'Remove as founder')}</button>`);
-    else if (!archive.founder) b.push(`<button class="btn-s" data-lg="founder">${X('设为始祖', 'Set as founder')}</button>`);
+    if (LG().founder === p.id) b.push(`<button class="ghost" data-lg="unfounder">${X('取消始祖', 'Remove as founder')}</button>`);
+    else b.push(`<button class="${LG().founder ? 'ghost' : 'btn-s'}" data-lg="founder">${LG().founder ? X(`改为「${legacyName(LG())}」的始祖`, `Make founder of “${legacyName(LG())}”`) : X('设为始祖', 'Set as founder')}</button>`);
     const g = genOf.get(p.id);
     if (g && g > 1) {
       if (heirOfGen(g) === p.id) b.push(`<button class="ghost" data-lg="unheir">${X('取消继承人', 'Remove as heir')}</button>`);
@@ -2630,13 +2673,13 @@ const S4A = (() => {
     return b.join('');
   }
   async function legacyAction(act, id) {
-    archive.heirs = archive.heirs || {};
-    if (act === 'founder') { archive.founder = id; }
-    else if (act === 'unfounder') { archive.founder = null; archive.heirs = {}; }
-    else if (act === 'heir') { const g = genOf.get(id); if (g) archive.heirs[g] = id; }
-    else if (act === 'unheir') { const g = heirGen(id); if (g) delete archive.heirs[g]; }
+    LG().heirs = LG().heirs || {};
+    if (act === 'founder') { if (LG().founder !== id) LG().heirs = {}; LG().founder = id; }
+    else if (act === 'unfounder') { LG().founder = null; LG().heirs = {}; }
+    else if (act === 'heir') { const g = genOf.get(id); if (g) LG().heirs[g] = id; }
+    else if (act === 'unheir') { const g = heirGen(id); if (g) delete LG().heirs[g]; }
     await saveArchive();
-    computeGens(); renderTree(); renderLegacy();
+    computeGens(); renderTree(); renderLegacy(); renderLegacyBar();
   }
 
   function lifeShort(p) {
@@ -2674,10 +2717,11 @@ const S4A = (() => {
     return all.length ? careerText(all[0], p.sex, p.age) : '';
   }
   function renderLegacy() {
+    renderLegacyBar();
     if (!$('lgList')) return;
     const show = (on) => { $('lgActs').style.display = on ? '' : 'none'; };
     if (!model) { $('lgEmpty').textContent = X('先读取存档。', 'Read a save first.'); $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return; }
-    if (!archive.founder || !model.people.has(archive.founder)) {
+    if (!LG().founder || !model.people.has(LG().founder)) {
       $('lgEmpty').textContent = X('还没有设始祖。在“族谱”里点第一代的小人，再点下面信息栏里的“设为始祖”。', 'No founder yet. In the Family Tree tab, click the first Sim of your legacy, then click “Set as founder” in the bar below the tree.');
       $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return;
     }
@@ -2685,7 +2729,7 @@ const S4A = (() => {
     const rows = legacyData();
     const heirsSet = rows.filter(r => r.heir).length;
     const lastHeirGen = Math.max(...rows.filter(r => r.heir).map(r => r.g));
-    $('lgHead').innerHTML = `<span>${X('始祖：', 'Founder: ')}<b>${link(archive.founder)}</b></span>`
+    $('lgHead').innerHTML = `<span>${X('始祖：', 'Founder: ')}<b>${link(LG().founder)}</b></span>`
       + `<span>${X(`已传 <b>${lastHeirGen}</b> 代`, `<b>${lastHeirGen}</b> generations so far`)}</span>`
       + `<span>${X(`后代共 ${genOf.size - 1} 人`, `${genOf.size - 1} descendants`)}</span>`
       + `<span>${X(`已标继承人 ${heirsSet} / ${rows.length} 代`, `Heirs marked: ${heirsSet} of ${rows.length} generations`)}</span>`;
@@ -2713,7 +2757,7 @@ const S4A = (() => {
           + (r.people.length && !cands.length ? `<div><span class="k">${X('本代的人', 'Sims in this gen')}</span>${r.people.slice(0, 30).map(c => `${link(c)} <button class="btn-s" data-setheir="${c}">${X('设为继承人', 'Make heir')}</button>`).join(' ')}</div>` : '')
           + `</div>`;
       }
-      const note = (archive.genNotes || {})[r.g] || '';
+      const note = (LG().genNotes || {})[r.g] || '';
       return `<div class="gen ${r.p ? '' : 'nohe'}"><div class="gn">${genLabel(r.g)}<small>${X(`${r.people.length} 人`, num(r.people.length, 'Sim', 'Sims'))}</small></div>`
         + `<div>${main}<textarea data-gnote="${r.g}" placeholder="${esc(X(`写下第 ${r.g} 代的故事…`, `Notes on generation ${r.g}…`))}">${esc(note)}</textarea></div></div>`;
     }).join('');
@@ -2726,7 +2770,7 @@ const S4A = (() => {
   let gnTimer = null;
   $('lgList').addEventListener('input', (e) => {
     const t = e.target.closest('[data-gnote]'); if (!t) return;
-    archive.genNotes = archive.genNotes || {}; archive.genNotes[t.dataset.gnote] = t.value;
+    LG().genNotes = LG().genNotes || {}; LG().genNotes[t.dataset.gnote] = t.value;
     clearTimeout(gnTimer); gnTimer = setTimeout(saveArchive, 600);
   });
 
@@ -2736,19 +2780,19 @@ const S4A = (() => {
       const p = r.p, rec = (p && p.rec) || {}, b = S4A.birthDay(rec), d = S4A.deathDay(rec);
       return [r.g, p ? nameOf(p) : '', p ? (sexLabel[p.sex] || '') : '', b ? Math.floor(b.day) + 1 : '', d != null ? Math.floor(d) + 1 : (p && p.dead ? '?' : ''),
         r.partners.map(x => nameOf(model.people.get(x))).join(' / '), r.kids.length || '', r.people.length,
-        heirWork(p), p && p.rec ? aspText(p.rec) : '', p && p.rec ? ((traitGroups(p.rec, p.sex, p.age)[0] || [])[0] === X('性格特征', 'Traits') ? traitGroups(p.rec, p.sex, p.age)[0][1].join(' / ') : '') : '', ((archive.genNotes || {})[r.g] || '').replace(/[\r\n]+/g, ' ')];
+        heirWork(p), p && p.rec ? aspText(p.rec) : '', p && p.rec ? ((traitGroups(p.rec, p.sex, p.age)[0] || [])[0] === X('性格特征', 'Traits') ? traitGroups(p.rec, p.sex, p.age)[0][1].join(' / ') : '') : '', ((LG().genNotes || {})[r.g] || '').replace(/[\r\n]+/g, ' ')];
     });
     return [head, ...rows];
   }
   $('lgCopy').onclick = async () => {
-    const lines = [X('十代挑战传承', 'Legacy line') + '  ' + X('始祖：', 'Founder: ') + nameOf(model.people.get(archive.founder)), ''];
+    const lines = [X('十代挑战传承', 'Legacy line') + '  ' + X('始祖：', 'Founder: ') + nameOf(model.people.get(LG().founder)), ''];
     for (const r of legacyData()) {
       const p = r.p;
       lines.push(genLabel(r.g) + '：' + (p ? nameOf(p) + (p.dead ? ' ✝' : '') : X('（未指定）', '(not set)'))
         + (r.partners.length ? X('，配偶 ', ', partner ') + r.partners.map(x => nameOf(model.people.get(x))).join(X('、', ', ')) : '')
         + (r.kids.length ? X(`，子女 ${r.kids.length} 人`, `, ${num(r.kids.length, 'child', 'children')}`) : '')
         + (p && heirWork(p) ? X('，职业 ', ', career ') + heirWork(p) : ''));
-      const n = (archive.genNotes || {})[r.g]; if (n) lines.push('  ' + n.replace(/[\r\n]+/g, ' '));
+      const n = (LG().genNotes || {})[r.g]; if (n) lines.push('  ' + n.replace(/[\r\n]+/g, ' '));
     }
     try { await navigator.clipboard.writeText(lines.join('\n')); $('lgMsg').textContent = X('已复制', 'Copied'); }
     catch (e) { $('lgMsg').textContent = X('浏览器不允许复制', 'The browser blocked copying'); }
