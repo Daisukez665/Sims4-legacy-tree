@@ -157,6 +157,7 @@ function track(name, title) {
   try { if (gcReady) window.goatcounter.count(e); else if (gcWait.length < 20) gcWait.push(e); } catch (_) {}
 }
 </script>
+<script src="game-names.js"></script>
 <script data-goatcounter="https://daisuk.goatcounter.com/count" async src="https://gc.zgo.at/count.js" onload="gcStart()"></script>
 </head>
 <body>
@@ -829,7 +830,10 @@ const S4G = (() => {
         }
         try {
           const car = sub(b, first(attrs, 12));
-          for (const ce of all(car, 1)) { const c = sub(b, ce); sim.careers.push({ id: u64(b, first(c, 1)), level: (num(b, first(c, 4)) || num(b, first(c, 3)) || 0) }); }
+          const cj = (c) => ({ id: u64(b, first(c, 1)), track: u64(b, first(c, 2)), tl: num(b, first(c, 3)) || 0, level: (num(b, first(c, 4)) || num(b, first(c, 3)) || 0) });
+          for (const ce of all(car, 1)) sim.careers.push(cj(sub(b, ce)));
+          sim.careerHist = all(car, 2).map(ce => cj(sub(b, ce)));
+          const ret = u64(b, first(car, 3)); if (ret && ret !== '0') sim.retired = { id: ret, track: u64(b, first(car, 8)) };
           const tk = sub(b, first(attrs, 10)); if (tk) sim.traits = packed(b, all(tk, 1));
           const sk = sub(b, first(attrs, 13)); if (sk) sim.skills = all(sk, 1).length;
         } catch (e) { /* extra details are optional */ }
@@ -1147,6 +1151,7 @@ const S4G = (() => {
       if (p.household) notes.push(X('家庭: ', 'Household: ') + esc(p.household));
       if (p.species && p.species !== 1) notes.push(X('宠物', 'Pet'));
       if (p.legacyNote) notes.push(p.legacyNote);
+      if (p.infoNote) notes.push(p.infoNote);
       if (p.lifeNote) notes.push(...p.lifeNote.split('\n'));
       if (!p.inSave && p.archived) notes.push(X('已被游戏从存档中清除，资料来自家族档案', 'Removed from the save by the game. Details kept in the family archive'));
       else if (!p.inSave) notes.push(X(p.removed ? '已被游戏从存档中清除，名字来自关系图' : '已被游戏从存档中清除', p.removed ? 'Removed from the save by the game. Name taken from the relationship graph' : 'Removed from the save by the game'));
@@ -1232,7 +1237,15 @@ const S4A = (() => {
         r.lastSeen = now; r.lastSave = guid; r.culled = false;
         if (p.first) { r.first = p.first; r.last = p.last; }
         Object.assign(r, { age: p.age, species: p.species, household: p.household || r.household || '',
-          careers: p.careers, aspiration: p.aspiration, traits: p.traits, skills: p.skills, kinds: p.kinds });
+          careers: p.careers, aspiration: p.aspiration, traits: p.traits, skills: p.skills, kinds: p.kinds, retired: p.retired || null });
+      }
+      // every career this Sim has ever had, kept even after the game forgets it
+      for (const c of [...(p.careers || []), ...(p.careerHist || [])]) {
+        if (!c || !c.id) continue;
+        r.pastCareers = r.pastCareers || [];
+        const o = r.pastCareers.find(x => x.id === c.id && (x.track || '') === (c.track || ''));
+        if (!o) r.pastCareers.push({ id: c.id, track: c.track, tl: c.tl, level: c.level });
+        else if ((c.level || 0) > (o.level || 0)) Object.assign(o, { tl: c.tl, level: c.level });
       }
       if (newer) {
         r.dead = !!p.dead; r.deathType = p.dead ? p.deathType : 0;
@@ -2090,6 +2103,49 @@ const S4A = (() => {
     renderArchive();
   })();
 
+  // ===== names from the game files (game-names.js) =====
+  const N = () => window.S4N || null;
+  const nm = (a) => (a ? X(a[0] || a[1], a[1] || a[0]) : '');
+  const teen = (age) => age === '青少年';
+  const fixName = (t, sex, age) => String(t || '')
+    .replace(/\{M0\.([^}]*)\}/g, sex === 'F' ? '' : '$1').replace(/\{F0\.([^}]*)\}/g, sex === 'F' ? '$1' : '')
+    .replace(/\{T0\.([^}]*)\}/g, teen(age) ? '$1' : '').replace(/\{DAE0\.([^}]*)\}/g, teen(age) ? '' : '$1')
+    .replace(/\{[^}]*\}/g, '').trim();
+  function careerText(c, sex, age, withTitle = true) {
+    const D = N(); if (!D || !c) return '';
+    const info = D.c[c.id]; if (!info) return '';
+    const t = D.t[c.track] || D.t[info[0]]; if (!t) return '';
+    let s = fixName(nm(t), sex, age);
+    if (withTitle) {
+      const titles = X(t[2], t[3]) || [], i = c.track && D.t[c.track] ? c.tl : (c.level || 1) - 1;
+      const title = fixName(titles[i] || '', sex, age);
+      if (title && title !== s) s += X('：', ': ') + title;
+      if (c.level) s += X(`（${c.level} 级）`, ` (level ${c.level})`);
+    }
+    return s;
+  }
+  const careerCat = (c) => { const D = N(); return D && D.c[c.id] ? D.c[c.id][1] : -1; };
+  const shownCareer = (c) => ![0, 6].includes(careerCat(c));
+  function currentCareers(r, sex, age) {
+    return (r.careers || []).filter(shownCareer).map(c => careerText(c, sex, age) || X(`职业 ${c.id}`, `Career ${c.id}`));
+  }
+  function pastCareers(r, sex, age) {
+    const now = new Set((r.careers || []).map(c => c.id + ':' + (c.track || '')));
+    return (r.pastCareers || []).filter(c => shownCareer(c) && careerCat(c) !== 2 && !now.has(c.id + ':' + (c.track || '')))
+      .map(c => careerText(c, sex, age)).filter(Boolean);
+  }
+  const aspText = (r) => { const D = N(); return D && r.aspiration && D.a[r.aspiration] ? nm(D.a[r.aspiration]) : ''; };
+  const TRAIT_GROUPS = [
+    [[0], '性格特征', 'Traits'], [[21], '生活方式', 'Lifestyles'], [[29], '恐惧', 'Fears'], [[6], '抱负奖励特征', 'Aspiration reward traits'],
+    [[1, 30, 35, 36, 10], '奖励特征', 'Reward traits'], [[18], '学位', 'Degrees'], [[26, 27, 28, 12, 5], '其他', 'Other'],
+    [[33], '婴幼儿特征', 'Infant and toddler traits'], [[22], '喜欢', 'Likes'], [[23], '不喜欢', 'Dislikes']];
+  function traitGroups(r, sex, age) {
+    const D = N(); if (!D) return [];
+    const by = {};
+    for (const id of r.traits || []) { const t = D.r[id]; if (t) (by[t[2]] = by[t[2]] || []).push(fixName(nm(t), sex, age)); }
+    return TRAIT_GROUPS.map(([cats, zh, en], i) => [X(zh, en), [...new Set(cats.flatMap(c => by[c] || []))], i]).filter(g => g[1].length);
+  }
+
   // life details and notes for the Sim in the centre of the tree
   function lifeLines(p) {
     const r = p.rec; if (!r) return '';
@@ -2100,8 +2156,16 @@ const S4A = (() => {
     if (p.dead) out.push(X('去世：', 'Died: ') + (dd != null ? S4A.fmtDay(dd) + X(`（${S4A.fmtYear(dd)}）`, ` (${S4A.fmtYear(dd)})`) : X('日期不详', 'date unknown')));
     if (b && dd != null) out.push(X(`享年约 ${Math.round(dd - b.day)} 天`, `Lived about ${Math.round(dd - b.day)} days`));
     if (r.firstSeen != null) out.push(X('档案记录：', 'In the archive: ') + S4A.fmtDay(r.firstSeen) + X(' 到 ', ' to ') + S4A.fmtDay(r.lastSeen) + (!p.inSave ? X('，之后被游戏清除', ', then removed by the game') : ''));
-    if (r.careers && r.careers.length) out.push(X('职业编号：', 'Career IDs: ') + r.careers.map(c => `${c.id}${X('（等级 ', ' (level ')}${c.level}${X('）', ')')}`).join(LIST()));
-    return out.map(x => `<div>${esc(x)}</div>`).join('');
+    const cur = currentCareers(r, p.sex, p.age), past = pastCareers(r, p.sex, p.age);
+    if (cur.length) out.push(X('职业：', 'Career: ') + cur.join(LIST()));
+    if (r.retired && careerText(r.retired, p.sex, p.age, false)) out.push(X('已退休，原职业：', 'Retired from: ') + careerText(r.retired, p.sex, p.age, false));
+    if (past.length) out.push(X('曾任职业：', 'Past careers: ') + past.join(LIST()));
+    const asp = aspText(r); if (asp) out.push(X('抱负：', 'Aspiration: ') + asp);
+    const groups = traitGroups(r, p.sex, p.age), main = groups.filter(g => g[2] < 4 || g[2] === 5), more = groups.filter(g => !(g[2] < 4 || g[2] === 5));
+    for (const [label, list] of main) out.push(label + X('：', ': ') + list.join(LIST()));
+    const extra = more.map(([label, list]) => `<div>${esc(label + X('：', ': ') + list.join(LIST()))}</div>`).join('');
+    return out.map(x => `<div>${esc(x)}</div>`).join('')
+      + (extra ? `<details><summary>${X('更多特征', 'More traits')}</summary>${extra}</details>` : '');
   }
   function renderTreeEdit() {
     const box = $('treeEdit'); if (!box) return;
@@ -2189,6 +2253,14 @@ const S4A = (() => {
     return rows;
   }
 
+  // current career, or the highest one this Sim ever had
+  function heirWork(p) {
+    const r = p && p.rec; if (!r) return '';
+    const cur = (r.careers || []).filter(c => shownCareer(c) && careerCat(c) !== 2).map(c => careerText(c, p.sex, p.age)).filter(Boolean);
+    if (cur.length) return cur.join(LIST());
+    const all = (r.pastCareers || []).filter(c => shownCareer(c) && careerCat(c) !== 2).sort((a, b) => (b.level || 0) - (a.level || 0));
+    return all.length ? careerText(all[0], p.sex, p.age) : '';
+  }
   function renderLegacy() {
     if (!$('lgList')) return;
     const show = (on) => { $('lgActs').style.display = on ? '' : 'none'; };
@@ -2212,6 +2284,8 @@ const S4A = (() => {
         main = `<div class="heir"><span class="crown">${r.g === 1 ? '' : '♛'}</span>${link(r.heir)}${r.p.dead ? ' ✝' : ''}${r.p.archived ? ` <span class="chip grey">${X('已清除', 'Removed')}</span>` : ''}</div>`
           + `<div class="meta">${esc(meta)}</div>`
           + `<div class="others">`
+          + (heirWork(r.p) ? `<div><span class="k">${X('职业', 'Career')}</span>${esc(heirWork(r.p))}</div>` : '')
+          + (r.p.rec && aspText(r.p.rec) ? `<div><span class="k">${X('抱负', 'Aspiration')}</span>${esc(aspText(r.p.rec))}</div>` : '')
           + (r.partners.length ? `<div><span class="k">${X('配偶', 'Partners')}</span>${r.partners.map(link).join(LIST())}</div>` : '')
           + (r.kids.length ? `<div><span class="k">${X('子女', 'Children')}</span>${r.kids.map(link).join(LIST())}</div>` : '')
           + (r.sibs.length ? `<div><span class="k">${X('本代其他人', 'Others in this gen')}</span>${r.sibs.slice(0, 30).map(link).join(LIST())}${r.sibs.length > 30 ? X(` 等 ${r.sibs.length} 人`, ` and ${r.sibs.length - 30} more`) : ''}</div>` : '')
@@ -2243,11 +2317,12 @@ const S4A = (() => {
   });
 
   function legacyTable() {
-    const head = [X('代', 'Generation'), X('继承人', 'Heir'), X('性别', 'Sex'), X('出生', 'Born'), X('去世', 'Died'), X('配偶', 'Partners'), X('子女数', 'Children'), X('本代人数', 'Sims in gen'), X('说明', 'Notes')];
+    const head = [X('代', 'Generation'), X('继承人', 'Heir'), X('性别', 'Sex'), X('出生', 'Born'), X('去世', 'Died'), X('配偶', 'Partners'), X('子女数', 'Children'), X('本代人数', 'Sims in gen'), X('职业', 'Career'), X('抱负', 'Aspiration'), X('性格特征', 'Traits'), X('说明', 'Notes')];
     const rows = legacyData().map(r => {
       const p = r.p, rec = (p && p.rec) || {}, b = S4A.birthDay(rec), d = S4A.deathDay(rec);
       return [r.g, p ? nameOf(p) : '', p ? (sexLabel[p.sex] || '') : '', b ? Math.floor(b.day) + 1 : '', d != null ? Math.floor(d) + 1 : (p && p.dead ? '?' : ''),
-        r.partners.map(x => nameOf(model.people.get(x))).join(' / '), r.kids.length || '', r.people.length, ((archive.genNotes || {})[r.g] || '').replace(/[\r\n]+/g, ' ')];
+        r.partners.map(x => nameOf(model.people.get(x))).join(' / '), r.kids.length || '', r.people.length,
+        heirWork(p), p && p.rec ? aspText(p.rec) : '', p && p.rec ? ((traitGroups(p.rec, p.sex, p.age)[0] || [])[0] === X('性格特征', 'Traits') ? traitGroups(p.rec, p.sex, p.age)[0][1].join(' / ') : '') : '', ((archive.genNotes || {})[r.g] || '').replace(/[\r\n]+/g, ' ')];
     });
     return [head, ...rows];
   }
@@ -2257,7 +2332,8 @@ const S4A = (() => {
       const p = r.p;
       lines.push(genLabel(r.g) + '：' + (p ? nameOf(p) + (p.dead ? ' ✝' : '') : X('（未指定）', '(not set)'))
         + (r.partners.length ? X('，配偶 ', ', partner ') + r.partners.map(x => nameOf(model.people.get(x))).join(X('、', ', ')) : '')
-        + (r.kids.length ? X(`，子女 ${r.kids.length} 人`, `, ${num(r.kids.length, 'child', 'children')}`) : ''));
+        + (r.kids.length ? X(`，子女 ${r.kids.length} 人`, `, ${num(r.kids.length, 'child', 'children')}`) : '')
+        + (p && heirWork(p) ? X('，职业 ', ', career ') + heirWork(p) : ''));
       const n = (archive.genNotes || {})[r.g]; if (n) lines.push('  ' + n.replace(/[\r\n]+/g, ' '));
     }
     try { await navigator.clipboard.writeText(lines.join('\n')); $('lgMsg').textContent = X('已复制', 'Copied'); }
@@ -2343,6 +2419,17 @@ const S4A = (() => {
   $('dl').onclick = async () => {
     const keep = current();
     track('save-export-ged', '存档查看器：导出 GEDCOM');
+    for (const p of model.people.values()) {
+      const r = p.rec; p.infoNote = '';
+      if (!r) continue;
+      const bits = [];
+      const cur = currentCareers(r, p.sex, p.age), past = pastCareers(r, p.sex, p.age), asp = aspText(r);
+      if (cur.length) bits.push(X('职业: ', 'Career: ') + cur.join(LIST()));
+      if (past.length) bits.push(X('曾任职业: ', 'Past careers: ') + past.join(LIST()));
+      if (asp) bits.push(X('抱负: ', 'Aspiration: ') + asp);
+      const tg = traitGroups(r, p.sex, p.age).find(g => g[0] === X('性格特征', 'Traits')); if (tg) bits.push(tg[0] + ': ' + tg[1].join(LIST()));
+      p.infoNote = bits.join('; ');
+    }
     const text = S4G.gedcom(model, keep, { file: fileName });
     let base = fileName || 'sims4';
     if (opts().scope === 'family' && rootId) base += '_' + (model.people.get(rootId).last || 'family');
