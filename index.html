@@ -807,6 +807,8 @@ const S4G = (() => {
     throw new Error(X('在存档里没有找到小人数据', 'No Sim data found in this save'));
   }
 
+  // relationship bits that tell the romantic status of a pair
+  const ROM_BITS = new Set(['15822', '15818', '99616', '15816', '99429', '15825', '15815', '15811', '15812', '15814', '15817', '102081', '102911', '500440', '104161', '491011', '34619']);
   // ---------- model ----------
   const GENDER = { 4096: 'M', 8192: 'F' };
   const AGE = { 1: '新生儿', 128: '婴儿', 2: '幼儿', 4: '儿童', 8: '青少年', 16: '青年', 32: '成年', 64: '老年' };
@@ -932,12 +934,18 @@ const S4G = (() => {
       model.meta = { guid: u64(b, first(top, 1)), day: (num(b, first(gpd, 1)) || 0) / TICKS_PER_DAY, slotName: str(b, first(slot, 9)) };
     } catch (e) { model.meta = { guid: null, day: 0 }; }
     // hidden paternity (Secrets): relationship bit 496939 "SecretChild_RealParents" links the mother and the real father
-    model.secretPairs = [];
+    // romantic status bits (married, engaged, widowed, divorced…) for each pair
+    model.secretPairs = []; model.romance = [];
     try {
       const slot = sub(b, first(top, 2)), gpd = slot && sub(b, first(slot, 8)), rs = gpd && sub(b, first(gpd, 13));
       for (const re of all(rs, 1)) {
-        const r = sub(b, re), bi = r && sub(b, first(r, 3)); if (!bi) continue;
-        if (packed(b, all(bi, 1)).includes('496939')) model.secretPairs.push([u64(b, first(r, 1)), u64(b, first(r, 2))]);
+        const r = sub(b, re); if (!r) continue;
+        const bits = [];
+        for (const f of [3, 4, 5]) { const d = sub(b, first(r, f)); if (d) bits.push(...packed(b, all(d, 1))); }
+        const a = u64(b, first(r, 1)), c = u64(b, first(r, 2));
+        if (bits.includes('496939')) model.secretPairs.push([a, c]);
+        const rom = bits.filter(x => ROM_BITS.has(x));
+        if (rom.length) model.romance.push([a, c, [...new Set(rom)]]);
       }
     } catch (e) { /* relationships are optional */ }
     try { model.world = await loadWorld(b, top, entries, get, sims, log); } catch (e) { console.warn('world', e); model.world = null; }
@@ -1350,6 +1358,11 @@ const S4A = (() => {
     for (const k of model.exSpouses || []) { const [a, b] = k.split('|'); pair('exSpouses', a, b); }
     // someone who was a spouse and is now an ex: keep only as ex
     for (const r of Object.values(A.sims)) if (r.exSpouses && r.spouses) r.spouses = r.spouses.filter(x => !r.exSpouses.includes(x));
+    A.romance = A.romance || {};
+    for (const [a, c, bits] of model.romance || []) {
+      const ka = A.idIndex[a], kc = A.idIndex[c]; if (!ka || !kc || ka === kc) continue;
+      A.romance[ka < kc ? ka + '|' + kc : kc + '|' + ka] = bits;
+    }
     A.secretPairs = A.secretPairs || [];
     for (const [a, c] of model.secretPairs || []) {
       const ka = A.idIndex[a], kc = A.idIndex[c]; if (!ka || !kc) continue;
@@ -1460,7 +1473,15 @@ const S4A = (() => {
       world = Object.assign({}, w, { households });
     }
     for (const sc of secrets) { const m = people.get(sc.mom); (m.secrets = m.secrets || []).push(sc); }
-    return { people, parents, gameParents, spouses, exSpouses, world, meta: current && current.meta, archive: A };
+    const romance = new Map();
+    for (const [k, bits] of Object.entries(A.romance || {})) {
+      const [a, c] = k.split('|'); if (!people.has(a) || !people.has(c)) continue;
+      romance.set(k, bits);
+      // divorced or broken up: not a spouse any more, even if the family tree still links them
+      const married = ['15822', '15818', '99616'].some(x => bits.includes(x));
+      if (!married && ['15815', '15811', '15812', '15814', '15817'].some(x => bits.includes(x)) && spouses.has(k)) { spouses.delete(k); exSpouses.add(k); }
+    }
+    return { people, parents, gameParents, romance, spouses, exSpouses, world, meta: current && current.meta, archive: A };
   }
 
   function lifeNote(r) {
@@ -2028,7 +2049,8 @@ const S4A = (() => {
     const P = model.people;
     if (s.mar === 'married') return tr('已婚') + ' · ' + s.spouse.map(x => esc(nameOf(P.get(x)))).join(LIST());
     if (s.mar === 'engaged') return tr('已订婚') + ' · ' + esc(nameOf(P.get(s.fiance)));
-    if (s.mar === 'ex') return tr('离异或丧偶');
+    if (s.mar === 'ex') { const ro = romanceOf(id); return ro.late.length ? X('丧偶', 'Widowed') : ro.divorced.length ? X('离异', 'Divorced') : tr('离异或丧偶'); }
+    if (s.mar === 'partner' || s.mar === 'single') { const ro = romanceOf(id); if (ro.late.length) return X('丧偶', 'Widowed'); if (ro.partner.length) return X('恋爱中', 'Dating') + ' · ' + ro.partner.map(x => esc(nameOf(P.get(x)))).join(LIST()); }
     return tr(MAR_LABEL[s.mar]);
   }
   const addrText = (s) => s && s.lot ? `${esc(trName(s.lot.name))} <span style="color:var(--muted);font-size:12px">${esc(townName(s.lot.town))}</span>` : '<span style="color:var(--muted);font-size:12px">' + X('无住处', 'No home') + '</span>';
@@ -2377,23 +2399,49 @@ const S4A = (() => {
   }
   // ===== profile card (like the NPC directory) =====
   let cardId = null, cardDirty = false;
+  // romantic status with each partner, from the relationship bits
+  const ROM_KIND = [['spouse', ['15822', '15818', '99616']], ['late', ['102081', '102911', '500440', '104161']], ['engaged', ['15816', '99429']],
+    ['partner', ['15825']], ['divorced', ['15815']], ['ex', ['15811', '15812', '15814', '15817']], ['secret', ['491011']], ['affair', ['34619']]];
+  function romanceOf(id) {
+    const out = {}; for (const [k] of ROM_KIND) out[k] = [];
+    if (!model.romance) return out;
+    for (const [pair, bits] of model.romance) {
+      const [a, c] = pair.split('|'); if (a !== id && c !== id) continue;
+      const other = a === id ? c : a;
+      let kind = (ROM_KIND.find(([, ids]) => ids.some(x => bits.includes(x))) || [])[0];
+      // for the one who died, the living partner is still their spouse
+      if (kind === 'late') { const me = model.people.get(id), o = model.people.get(other); if (me && me.dead && !(o && o.dead)) kind = 'spouse'; }
+      if (kind) out[kind].push(other);
+    }
+    return out;
+  }
   function coParentsOf(id) {
     const sp = new Set([...(spouseMap.get(id) || []), ...((simInfo.get(id) || {}).ex || [])]), out = new Set();
     for (const c of kids.get(id) || []) { const q = model.parents.get(c) || {}; for (const x of [q.M, q.F]) if (x && x !== id && !sp.has(x)) out.add(x); }
     return [...out];
   }
   function spouseLine(id) {
-    if (simInfo.get(id)) return marText(id);
-    const sp = [...(spouseMap.get(id) || [])];
-    return sp.length ? tr('已婚') + ' · ' + sp.map(x => esc(nameOf(model.people.get(x)))).join(LIST()) : '';
+    const ro = romanceOf(id), nm2 = (ids) => ids.map(x => esc(nameOf(model.people.get(x)))).join(LIST());
+    const sp = [...new Set([...ro.spouse, ...(spouseMap.get(id) || [])])].filter(x => ![...ro.late, ...ro.divorced, ...ro.ex].includes(x));
+    if (sp.length) return X('已婚', 'Married') + ' · ' + nm2(sp);
+    if (ro.engaged.length) return X('已订婚', 'Engaged') + ' · ' + nm2(ro.engaged);
+    if (ro.late.length) return X('丧偶', 'Widowed') + ' · ' + X('已故配偶 ', 'late spouse ') + nm2(ro.late);
+    if (ro.partner.length) return X('恋爱中', 'Dating') + ' · ' + nm2(ro.partner);
+    if (ro.divorced.length) return X('离异', 'Divorced') + ' · ' + X('前配偶 ', 'former spouse ') + nm2(ro.divorced);
+    return simInfo.get(id) ? marText(id) : '';
   }
   function familyOf(id) {
     const s = simInfo.get(id), par = model.parents.get(id) || {};
     const has = (x) => x && model.people.has(x);
     const sib = s ? s.sib : (() => { const o = new Set(); for (const x of [par.M, par.F]) if (x) for (const c of kids.get(x) || []) if (c !== id) o.add(c); return [...o]; })();
     const p = model.people.get(id);
-    return [[X('配偶', 'Spouse'), [...(spouseMap.get(id) || [])]], [X('未婚夫妻', 'Fiancé(e)'), [s && s.fiance]], [X('父亲', 'Father'), [par.F]], [X('母亲', 'Mother'), [par.M]],
-      [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []], [X('暧昧对象', 'Lovers'), coParentsOf(id)], [X('前配偶', 'Former spouses'), s ? s.ex : []]]
+    const ro = romanceOf(id), used = new Set();
+    const take = (ids) => [...new Set(ids)].filter(x => has(x) && !used.has(x) && used.add(x));
+    const late = take(ro.late), divorced0 = take(ro.divorced), ex = take(ro.ex), spouse = take([...ro.spouse, ...(spouseMap.get(id) || [])]), engaged = take([...ro.engaged, s && s.fiance]),
+      partner = take(ro.partner), divorced = [...divorced0, ...take((s && s.ex) || [])], lover = take([...ro.secret, ...coParentsOf(id), ...ro.affair]);
+    return [[X('配偶', 'Spouse'), spouse], [X('已故配偶', 'Late spouse'), late], [X('未婚夫妻', 'Fiancé(e)'), engaged], [X('恋人', 'Partner'), partner],
+      [X('父亲', 'Father'), [par.F]], [X('母亲', 'Mother'), [par.M]], [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []],
+      [X('前配偶', 'Former spouses'), divorced], [X('前任', 'Exes'), ex], [X('暧昧对象', 'Lovers'), lover]]
       .map(([k, ids]) => [k, ids.filter(has)]).filter(r => r[1].length);
   }
   const avatarHTML = (p, cls = '') => {
