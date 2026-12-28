@@ -253,7 +253,7 @@ function track(name, title) {
     <div class="stats" id="stats"></div>
     <nav class="tabs" id="tabs">
       <button id="goBack" disabled>← 上一步</button>
-      <button data-tab="legacy">传承家族</button>
+      <button data-tab="legacy">传承</button>
       <button data-tab="tree" class="on">族谱</button>
       <button data-tab="sims">小人</button>
       <button data-tab="hh" data-en="Households">家庭</button>
@@ -931,6 +931,15 @@ const S4G = (() => {
       const slot = sub(b, first(top, 2)), gpd = slot && sub(b, first(slot, 8));
       model.meta = { guid: u64(b, first(top, 1)), day: (num(b, first(gpd, 1)) || 0) / TICKS_PER_DAY, slotName: str(b, first(slot, 9)) };
     } catch (e) { model.meta = { guid: null, day: 0 }; }
+    // hidden paternity (Secrets): relationship bit 496939 "SecretChild_RealParents" links the mother and the real father
+    model.secretPairs = [];
+    try {
+      const slot = sub(b, first(top, 2)), gpd = slot && sub(b, first(slot, 8)), rs = gpd && sub(b, first(gpd, 13));
+      for (const re of all(rs, 1)) {
+        const r = sub(b, re), bi = r && sub(b, first(r, 3)); if (!bi) continue;
+        if (packed(b, all(bi, 1)).includes('496939')) model.secretPairs.push([u64(b, first(r, 1)), u64(b, first(r, 2))]);
+      }
+    } catch (e) { /* relationships are optional */ }
     try { model.world = await loadWorld(b, top, entries, get, sims, log); } catch (e) { console.warn('world', e); model.world = null; }
     // portraits the game keeps in the save (JPEG with its alpha mask inside), only for some Sims
     model.portraits = new Map();
@@ -1238,8 +1247,18 @@ const S4A = (() => {
   const empty = () => ({ version: 1, saves: {}, sims: {}, idIndex: {}, labels: {}, genNotes: {}, founder: null, heirs: {}, updated: 0 });
   const maxDay = (A) => Object.values(A.saves).reduce((m, s) => Math.max(m, s.offset + s.lastLocal), 0);
 
+  // Skillful Sleep makes a temporary specter copy of the sleeping Sim (trait 385224, same name).
+  // Those copies are not real people, so they are left out.
+  const SPECTER = '385224';
+  function spiritIds(list) {
+    const real = new Set();
+    for (const p of list) if (p.first && !(p.traits || []).some(t => String(t) === SPECTER)) real.add(p.first + '|' + p.last);
+    return new Set(list.filter(p => p.first && (p.traits || []).some(t => String(t) === SPECTER) && real.has(p.first + '|' + p.last)).map(p => p.id || p.key));
+  }
+
   // merge one loaded save (S4G model) into archive A
   function merge(A, model, fileName, opts = {}) {
+    const spirits = spiritIds([...model.people.values()].filter(p => p.inSave));
     const meta = model.meta || {};
     const guid = meta.guid || ('file:' + fileName);
     let sv = A.saves[guid];
@@ -1273,6 +1292,7 @@ const S4A = (() => {
     };
 
     for (const p of model.people.values()) {
+      if (spirits.has(p.id)) continue;
       const r = rec(p);
       if (!r.saves.includes(guid)) r.saves.push(guid);
       if (p.sex && p.sex !== 'U') r.sex = p.sex;
@@ -1288,6 +1308,9 @@ const S4A = (() => {
           careers: p.careers, aspiration: p.aspiration, traits: p.traits, skills: p.skills, kinds: p.kinds, retired: p.retired || null });
       }
       if (p.photo && !r.photoManual && (newer || !r.photo)) r.photo = p.photo;
+      // Father Winter (career 183371) and his babies (trait 183361). The game writes the mother's spouse as the father.
+      if ((p.careers || []).some(c => String(c.id) === '183371')) A.fatherWinter = r.key;
+      if ((p.traits || []).some(t => String(t) === '183361')) r.fwBaby = true;
       // every career this Sim has ever had, kept even after the game forgets it
       for (const c of [...(p.careers || []), ...(p.careerHist || [])]) {
         if (!c || !c.id) continue;
@@ -1327,6 +1350,12 @@ const S4A = (() => {
     for (const k of model.exSpouses || []) { const [a, b] = k.split('|'); pair('exSpouses', a, b); }
     // someone who was a spouse and is now an ex: keep only as ex
     for (const r of Object.values(A.sims)) if (r.exSpouses && r.spouses) r.spouses = r.spouses.filter(x => !r.exSpouses.includes(x));
+    A.secretPairs = A.secretPairs || [];
+    for (const [a, c] of model.secretPairs || []) {
+      const ka = A.idIndex[a], kc = A.idIndex[c]; if (!ka || !kc) continue;
+      const k = ka < kc ? ka + '|' + kc : kc + '|' + ka;
+      if (!A.secretPairs.includes(k)) A.secretPairs.push(k);
+    }
     A.updated = Date.now();
     return { guid, isNewSave, now, stats };
   }
@@ -1344,8 +1373,9 @@ const S4A = (() => {
     const played = new Set();
     if (model.world) for (const h of model.world.households.values()) if (h.player) h.members.forEach(m => played.add(m));
     const out = [];
+    const spirits = spiritIds([...model.people.values()].filter(p => p.inSave));
     for (const p of model.people.values()) {
-      if (!p.inSave || !p.first || A.idIndex[p.id]) continue;
+      if (!p.inSave || !p.first || A.idIndex[p.id] || spirits.has(p.id)) continue;
       const k = byName.get(p.first + '|' + p.last + '|' + p.sex);
       if (k) out.push({ simId: p.id, key: k, name: (p.first + ' ' + p.last).trim(), age: p.age, oldAge: A.sims[k].age, played: played.has(p.id) });
     }
@@ -1364,7 +1394,9 @@ const S4A = (() => {
     const people = new Map(), parents = new Map(), spouses = new Set(), exSpouses = new Set();
     const present = new Map(); // archive key -> current sim
     if (current) for (const p of current.people.values()) { const k = A.idIndex[p.id]; if (k && p.inSave) present.set(k, p); }
+    const spirits = spiritIds(Object.values(A.sims));
     for (const [k, r] of Object.entries(A.sims)) {
+      if (spirits.has(k)) continue;
       const cur = present.get(k);
       people.set(k, Object.assign({}, cur || {}, {
         id: k, first: r.first, last: r.last, sex: r.sex || 'U', age: r.age || (cur && cur.age) || '',
@@ -1377,10 +1409,46 @@ const S4A = (() => {
       for (const s of r.spouses || []) spouses.add(k < s ? k + '|' + s : s + '|' + k);
       for (const s of r.exSpouses || []) exSpouses.add(k < s ? k + '|' + s : s + '|' + k);
     }
+    // drop links to the left-out specter copies
+    for (const set of [spouses, exSpouses]) for (const pair of [...set]) if (pair.split('|').some(x => !people.has(x))) set.delete(pair);
+    for (const [c, p] of [...parents]) {
+      const q = { M: people.has(p.M) ? p.M : undefined, F: people.has(p.F) ? p.F : undefined };
+      if (q.M || q.F) parents.set(c, q); else parents.delete(c);
+    }
     // same mother/father fix as the single-save model
     for (const [c, p] of parents) {
       const m = p.M && people.get(p.M), f = p.F && people.get(p.F);
       if (m && m.sex === 'M' && (!f || f.sex !== 'M')) parents.set(c, { M: p.F, F: p.M });
+    }
+    // what the game recorded, before any correction
+    const gameParents = new Map([...parents].map(([c, p]) => [c, Object.assign({}, p)]));
+    // hidden paternity: find the child of the mother that belongs to the secret father
+    // The save only links the mother and the real father. Which child it is comes from the player
+    // (A.secretChild[pair] = child), or from the Father Winter's baby trait when only one child has it.
+    const secretFather = new Map(), secrets = [];
+    for (const pair of A.secretPairs || []) {
+      const [a, c] = pair.split('|'); if (!people.has(a) || !people.has(c)) continue;
+      const mom = people.get(a).sex === 'F' ? a : people.get(c).sex === 'F' ? c : null; if (!mom) continue;
+      const dad = mom === a ? c : a;
+      const kidsOfMom = [...parents].filter(([ch, p]) => p.M === mom && p.F !== dad).map(([ch]) => ch);
+      let child = (A.secretChild || {})[pair] || null, how = child ? 'player' : '';
+      if (child && !people.has(child)) child = null;
+      if (!child && dad === A.fatherWinter) {
+        const fw = kidsOfMom.filter(ch => A.sims[ch] && A.sims[ch].fwBaby);
+        if (fw.length === 1) { child = fw[0]; how = 'fw'; }
+      }
+      if (child) secretFather.set(child, { dad, how });
+      secrets.push({ pair, mom, dad, child, how, kids: kidsOfMom });
+    }
+    // Father Winter's babies get him as their father, unless the player chose someone else
+    for (const [k, r] of Object.entries(A.sims)) {
+      const p = Object.assign({}, parents.get(k) || {});
+      // only when the game left the father blank or wrote in the mother's spouse; a real other father stays
+      const momSpouses = p.M && A.sims[p.M] ? [...(A.sims[p.M].spouses || []), ...(A.sims[p.M].exSpouses || [])] : [];
+      if (secretFather.has(k)) { const sf = secretFather.get(k); p.F = sf.dad; people.get(k).secretChild = sf.how; }
+      else if (r.fwBaby && A.fatherWinter && people.has(A.fatherWinter) && A.fatherWinter !== k && (!p.F || momSpouses.includes(p.F))) p.F = A.fatherWinter;
+      if (r.parentFix) for (const role of ['M', 'F']) if (role in r.parentFix) p[role] = r.parentFix[role] && people.has(r.parentFix[role]) ? r.parentFix[role] : undefined;
+      if (p.M || p.F) parents.set(k, p); else parents.delete(k);
     }
     let world = null;
     if (current && current.world) {
@@ -1389,7 +1457,8 @@ const S4A = (() => {
       for (const [id, h] of w.households) households.set(id, Object.assign({}, h, { members: h.members.map(m => A.idIndex[m] || m) }));
       world = Object.assign({}, w, { households });
     }
-    return { people, parents, spouses, exSpouses, world, meta: current && current.meta, archive: A };
+    for (const sc of secrets) { const m = people.get(sc.mom); (m.secrets = m.secrets || []).push(sc); }
+    return { people, parents, gameParents, spouses, exSpouses, world, meta: current && current.meta, archive: A };
   }
 
   function lifeNote(r) {
@@ -1414,7 +1483,7 @@ const S4A = (() => {
   const $ = (id) => document.getElementById(id);
   let model = null, fileName = '', rootId = null, doneMsg = null;
   const status = (msg, err) => { $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); };
-  const nameOf = (p) => p ? ((p.first || '') + ' ' + (p.last || '')).trim() || (p.inSave ? (p.household ? X('(' + p.household + '家，名字未存档)', '(' + p.household + ' household, name not saved)') : X('(名字未存档)', '(name not saved)')) : X('未知', 'Unknown')) : '';
+  const nameOf = (p) => p ? ((p.first || '') + ' ' + (p.last || '')).trim() || jobOnlyName(p) || (p.inSave ? (p.household ? X('(' + p.household + '家，名字未存档)', '(' + p.household + ' household, name not saved)') : X('(名字未存档)', '(name not saved)')) : X('未知', 'Unknown')) : '';
   const KIND = { human: '人类', alien: '外星人', vampire: '吸血鬼', mermaid: '人鱼', witch: '法师', werewolf: '狼人', fairy: '仙子', ghost: '鬼魂', servo: '机器人', plant: '植物人', reaper: '死神', skeleton: '骷髅', scarecrow: '稻草人' };
   const kindText = (p) => (p.kinds || []).map(k => tr(KIND[k])).join(X('、', ', '));
   window.kindText = kindText; // the GEDCOM writer in S4G uses it
@@ -2206,6 +2275,12 @@ const S4A = (() => {
     renderArchive();
   })();
 
+  // Sims the game keeps without a name, such as the Grim Reaper: use their job instead
+  function jobOnlyName(p) {
+    const c = (p.careers || (p.rec && p.rec.careers) || [])[0];
+    const t = c ? careerText(c, p.sex, p.age, false) : '';
+    return t ? X(`（${t}）`, `(${t})`) : '';
+  }
   // ===== names from the game files (game-names.js) =====
   const N = () => window.S4N || null;
   const nm = (a) => (a ? X(a[0] || a[1], a[1] || a[0]) : '');
@@ -2283,13 +2358,23 @@ const S4A = (() => {
   }
   // ===== profile card (like the NPC directory) =====
   let cardId = null, cardDirty = false;
+  function coParentsOf(id) {
+    const sp = new Set([...(spouseMap.get(id) || []), ...((simInfo.get(id) || {}).ex || [])]), out = new Set();
+    for (const c of kids.get(id) || []) { const q = model.parents.get(c) || {}; for (const x of [q.M, q.F]) if (x && x !== id && !sp.has(x)) out.add(x); }
+    return [...out];
+  }
+  function spouseLine(id) {
+    if (simInfo.get(id)) return marText(id);
+    const sp = [...(spouseMap.get(id) || [])];
+    return sp.length ? tr('已婚') + ' · ' + sp.map(x => esc(nameOf(model.people.get(x)))).join(LIST()) : '';
+  }
   function familyOf(id) {
     const s = simInfo.get(id), par = model.parents.get(id) || {};
     const has = (x) => x && model.people.has(x);
     const sib = s ? s.sib : (() => { const o = new Set(); for (const x of [par.M, par.F]) if (x) for (const c of kids.get(x) || []) if (c !== id) o.add(c); return [...o]; })();
     const p = model.people.get(id);
     return [[X('配偶', 'Spouse'), [...(spouseMap.get(id) || [])]], [X('未婚夫妻', 'Fiancé(e)'), [s && s.fiance]], [X('父亲', 'Father'), [par.F]], [X('母亲', 'Mother'), [par.M]],
-      [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []], [X('前配偶', 'Former spouses'), s ? s.ex : []]]
+      [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []], [X('孩子的另一位家长', "Children's other parent"), coParentsOf(id)], [X('前配偶', 'Former spouses'), s ? s.ex : []]]
       .map(([k, ids]) => [k, ids.filter(has)]).filter(r => r[1].length);
   }
   const avatarHTML = (p, cls = '') => {
@@ -2306,7 +2391,7 @@ const S4A = (() => {
     const sub = [sexLabel[p.sex], tr(p.age), kindText(p), p.archived ? X('已被游戏清除', 'Removed by the game') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
     const where = [s && s.hh ? (s.hh.name || '') : p.household, s && s.lot ? trName(s.lot.name) : ''].filter(Boolean).join(' · ');
     $('pcHead').innerHTML = avatarHTML(p, isF || hg ? 'main' : '')
-      + `<div style="min-width:0"><h3>${esc(nameOf(p))}${p.dead ? ' ✝' : ''}</h3><p>${esc(sub)}</p>${where ? `<p>${esc(where)}</p>` : ''}`
+      + `<div style="min-width:0"><h3>${esc(nameOf(p))}${p.dead ? ' ✝' : ''}</h3><p>${esc(sub)}</p>${spouseLine(id) ? `<p>${spouseLine(id)}</p>` : ''}${where ? `<p>${esc(where)}</p>` : ''}`
       + (r ? `<div class="phacts"><button class="btn-s" data-pc="up">${photoOf(p) ? X('换一张照片', 'Change photo') : X('上传照片', 'Upload photo')}</button>`
         + (r.photoManual ? `<button class="btn-s" data-pc="del">${X('删除照片', 'Remove photo')}</button>` : '') + `</div>` : '')
       + `</div><button class="x" data-pc="close" aria-label="${X('关闭', 'Close')}">×</button>`;
@@ -2336,7 +2421,28 @@ const S4A = (() => {
       }
     }
     const fam = familyOf(id);
-    if (fam.length) body.push(`<h4>${X('家人', 'Family')}</h4><dl class="rel">${fam.map(([k, ids]) => `<dt>${k}</dt><dd>${ids.map(x => `<button class="lk" data-pcopen="${x}">${esc(nameOf(model.people.get(x)))}</button>`).join('')}</dd>`).join('')}</dl>`);
+    const gp = (model.gameParents && model.gameParents.get(id)) || {}, np = model.parents.get(id) || {};
+    const notes = [];
+    for (const [role, label] of [['F', X('父亲', 'father')], ['M', X('母亲', 'mother')]]) {
+      if ((gp[role] || null) === (np[role] || null)) continue;
+      const was = gp[role] ? nameOf(model.people.get(gp[role])) : X('没有记录', 'none');
+      const fixed = r && r.parentFix && role in r.parentFix;
+      const why = role === 'F' && !fixed ? (p.secretChild ? X('出生时隐瞒了生父' + (p.secretChild === 'fw' ? '（根据“冬天老人的宝宝”特征认出是这个孩子）' : '') + '。', 'The real father was hidden at birth' + (p.secretChild === 'fw' ? " (identified by the Father Winter's Baby trait)" : '') + '. ') : r && r.fwBaby ? X('冬天老人的宝宝。', "Father Winter's baby. ") : '') : '';
+      notes.push(why + X(`名义上的${label}：${was}`, `Nominal ${label}: ${was}.`));
+    }
+    const secretHTML = (p.secrets || []).map(sc => {
+      const dadN = esc(nameOf(model.people.get(sc.dad)));
+      const head = X(`存档记录了和 ${dadN} 有一个隐瞒了生父的孩子。游戏只记了这对父母，没记是哪个孩子。`, `The save records a secret child with ${dadN}. The game keeps only the two parents, not which child.`);
+      const cur = sc.child ? `<div class="tl">${X('是这个孩子：', 'The child: ')}<button class="lk" data-pcopen="${sc.child}">${esc(nameOf(model.people.get(sc.child)))}</button>${sc.how === 'fw' ? X('（根据“冬天老人的宝宝”特征）', " (by the Father Winter's Baby trait)") : ''}</div>` : '';
+      const pick = sc.kids.length ? `<div class="tl">${sc.child ? X('不对的话，选另一个：', 'Wrong child? Pick another:') : X('选一下是哪个孩子：', 'Pick the child:')}</div><div class="tags">${sc.kids.filter(k => k !== sc.child).map(k => `<button class="lk" data-pc="secret" data-pair="${sc.pair}" data-key="${k}">${esc(nameOf(model.people.get(k)))}</button>`).join('')}`
+        + (sc.how === 'player' ? `<button class="lk" data-pc="secret" data-pair="${sc.pair}" data-key="">${X('清除选择', 'Clear choice')}</button>` : '') + `</div>` : '';
+      return `<div class="tl" style="color:var(--ink)">${head}</div>${cur}${pick}`;
+    }).join('');
+    body.push(`<h4>${X('家人', 'Family')}</h4>`
+      + (fam.length ? `<dl class="rel">${fam.map(([k, ids]) => `<dt>${k}</dt><dd>${ids.map(x => `<button class="lk" data-pcopen="${x}">${esc(nameOf(model.people.get(x)))}</button>`).join('')}</dd>`).join('')}</dl>` : '')
+      + notes.map(n => `<div class="tl">${esc(n)}</div>`).join('') + secretHTML
+      + (r ? `<div class="foot" style="margin-top:10px"><button class="ghost" data-pc="pf" data-role="F">${X('改父亲', 'Change father')}</button><button class="ghost" data-pc="pf" data-role="M">${X('改母亲', 'Change mother')}</button>`
+        + (r.parentFix ? `<button class="ghost" data-pc="pfreset">${X('恢复游戏记录', 'Back to game record')}</button>` : '') + `</div><div id="pfBox"></div>` : ''));
     if (r) {
       body.push(`<h4>${X('说明', 'Notes')}</h4><textarea id="pcNote" placeholder="${esc(X('写下 ' + nameOf(p) + ' 的故事，比如继承情况、封号、重要事件…', 'Write about ' + nameOf(p) + ', such as heir status, titles or key events…'))}">${esc(r.note || '')}</textarea>`
         + `<div class="days">${X('手动出生天', 'Birth day')} <input type="number" id="pcBirth" value="${r.manualBirth ?? ''}"> ${X('去世天', 'Death day')} <input type="number" id="pcDeath" value="${r.manualDeath ?? ''}"></div>`);
@@ -2361,11 +2467,30 @@ const S4A = (() => {
     const b = e.target.closest('[data-pc]'); if (!b) return;
     const act = b.dataset.pc, p = model.people.get(cardId), r = p && p.rec;
     if (act === 'close') closeCard();
+    else if (act === 'pf') pickParent(b.dataset.role);
+    else if (act === 'pfset' && r) { r.parentFix = Object.assign({}, r.parentFix, { [b.dataset.role]: b.dataset.key || null }); afterParentFix(); }
+    else if (act === 'pfreset' && r) { delete r.parentFix; afterParentFix(); }
+    else if (act === 'secret') { archive.secretChild = archive.secretChild || {}; if (b.dataset.key) archive.secretChild[b.dataset.pair] = b.dataset.key; else delete archive.secretChild[b.dataset.pair]; afterParentFix(); }
     else if (act === 'up') $('pcFile').click();
     else if (act === 'del' && r) { r.photo = ''; r.photoManual = false; cardDirty = true; saveArchive(); openCard(cardId); }
     else if (act === 'tree') { const id = cardId; closeCard(); showTab('tree'); setFocus(id); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     else if (act === 'list') { const id = cardId; closeCard(); showSimInList(id); }
   });
+  function pickParent(role) {
+    const box = $('pfBox'); if (!box) return;
+    box.innerHTML = `<input id="pfQ" class="daynum" style="width:100%;margin-top:10px" placeholder="${esc(X(role === 'F' ? '搜索父亲的名字' : '搜索母亲的名字', role === 'F' ? 'Search for the father' : 'Search for the mother'))}"><div class="tags" id="pfRes" style="margin-top:8px"></div>`;
+    const show = () => {
+      const q = $('pfQ').value.trim().toLowerCase();
+      const hits = q ? [...model.people.values()].filter(p => p.id !== cardId && nameOf(p).toLowerCase().includes(q)).slice(0, 10) : [];
+      $('pfRes').innerHTML = hits.map(p => `<button class="lk" data-pc="pfset" data-role="${role}" data-key="${p.id}">${esc(nameOf(p))}<small style="color:var(--muted);margin-left:4px">${esc([sexLabel[p.sex], tr(p.age)].filter(Boolean).join(' · '))}</small></button>`).join('')
+        + `<button class="lk" data-pc="pfset" data-role="${role}" data-key="">${X(role === 'F' ? '没有父亲' : '没有母亲', role === 'F' ? 'No father' : 'No mother')}</button>`;
+    };
+    $('pfQ').oninput = show; show(); $('pfQ').focus();
+  }
+  async function afterParentFix() {
+    const id = cardId; cardDirty = false;
+    await saveArchive(); rebuild(); renderTreeEdit(); openCard(id);
+  }
   $('pcFile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; const p = model.people.get(cardId); if (!f || !p || !p.rec) return;
     try { p.rec.photo = await uploadURL(f); p.rec.photoManual = true; track('photo-upload', '族谱管理器：上传照片'); }
