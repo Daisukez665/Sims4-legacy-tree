@@ -253,7 +253,7 @@ function track(name, title) {
     <div class="stats" id="stats"></div>
     <nav class="tabs" id="tabs">
       <button id="goBack" disabled>← 上一步</button>
-      <button data-tab="legacy">传承</button>
+      <button data-tab="legacy">传承家族</button>
       <button data-tab="tree" class="on">族谱</button>
       <button data-tab="sims">小人</button>
       <button data-tab="hh" data-en="Households">家庭</button>
@@ -261,7 +261,7 @@ function track(name, title) {
     </nav>
     <div class="panel" data-panel="legacy">
       <div class="card" id="legacyCard">
-        <h2>传承</h2>
+        <h2>传承家族</h2>
         <div id="lgEmpty" class="hint"></div>
         <div id="lgHead" class="lghead"></div>
         <div id="lgList"></div>
@@ -603,7 +603,7 @@ const EN = {
 Object.assign(EN, {
   "族谱管理器": "Legacy Tree Manager",
   "读取十代挑战每个阶段的存档，合并成完整族谱。保留被游戏清除掉的模拟市民。设置始祖，标出每代继承人，一图看清传承主线。": "Read the saves from every stage of your legacy challenge and merge them into one complete family tree. Sims the game removes are kept. Set a founder and mark the heir of each generation to see the main line in one view.",
-  "传承": "Legacy",
+  "传承家族": "Legacy Family",
   "复制为文字": "Copy as text",
   "导出表格（CSV）": "Export table (CSV)",
   "家族档案": "Family archive",
@@ -1395,9 +1395,11 @@ const S4A = (() => {
     const present = new Map(); // archive key -> current sim
     if (current) for (const p of current.people.values()) { const k = A.idIndex[p.id]; if (k && p.inSave) present.set(k, p); }
     const spirits = spiritIds(Object.values(A.sims));
+    // no save read yet (page just opened): Sims seen in the last read save count as present
+    const lastRead = current ? null : Math.max(...Object.values(A.sims).map(r => r.lastSeen ?? -Infinity));
     for (const [k, r] of Object.entries(A.sims)) {
       if (spirits.has(k)) continue;
-      const cur = present.get(k);
+      const cur = present.get(k) || (lastRead != null && r.lastSeen != null && r.lastSeen >= lastRead - 1e-6 ? {} : null);
       people.set(k, Object.assign({}, cur || {}, {
         id: k, first: r.first, last: r.last, sex: r.sex || 'U', age: r.age || (cur && cur.age) || '',
         dead: !!r.dead || (r.manualDeath != null && r.manualDeath !== ''), inSave: !!cur, archived: !cur && r.lastSeen != null,
@@ -2225,7 +2227,7 @@ const S4A = (() => {
     $('archSavesBody').innerHTML = saves.map(v => `<tr><td>${esc(v.name || '')}</td><td class="sm">${esc(v.file || '')}</td><td class="num">${Math.floor(v.firstLocal) + 1}${X(' 到 ', ' to ')}${Math.floor(v.lastLocal) + 1}</td>`
       + `<td class="num"><input class="daynum" type="number" step="1" data-guid="${esc(v.guid)}" value="${Math.round(v.offset)}"></td></tr>`).join('');
   }
-  function rebuild() { if (!raw) return; model = S4A.toModel(archive, raw); showStats(); refresh(); indexModel(); computeGens(); initWorld(); initSims(); renderTree(); renderLegacy(); }
+  function rebuild() { if (!model) return; model = S4A.toModel(archive, raw); showStats(); refresh(); indexModel(); computeGens(); initWorld(); initSims(); renderTree(); renderLegacy(); }
   $('archSavesBody').addEventListener('change', async (e) => {
     const inp = e.target.closest('[data-guid]'); if (!inp) return;
     const v = archive.saves[inp.dataset.guid]; if (!v) return;
@@ -2273,7 +2275,24 @@ const S4A = (() => {
   (async () => {
     try { const A = await idbDo('readonly', st => st.get('archive')); if (A && A.sims) archive = Object.assign(S4A.empty(), A); } catch (e) { /* storage unavailable */ }
     renderArchive();
+    showArchiveOnly();
   })();
+  // after a refresh: show the saved archive right away, without reading a save again
+  function showArchiveOnly() {
+    if (model || !Object.keys(archive.sims || {}).length) return;
+    try {
+      raw = null; fileName = 'sims4-archive';
+      model = S4A.toModel(archive, null);
+      rootId = null; $('chosen').innerHTML = '';
+      showStats(); refresh();
+      $('result').classList.remove('hidden');
+      $('loader').classList.add('done');
+      clearTrail();
+      indexModel(); computeGens(); zoom = 1; focusId = (archive.founder && model.people.has(archive.founder)) ? archive.founder : pickDefaultFocus(); initWorld(); initSims(); showTab(archive.founder ? 'legacy' : 'tree');
+      doneMsg = () => X('已打开保存的档案。城镇、用地和家庭要读取存档后才有。', 'Opened your saved archive. Towns, lots and households appear after you read a save.');
+      status(doneMsg());
+    } catch (e) { console.warn('archive view', e); model = null; $('result').classList.add('hidden'); $('loader').classList.remove('done'); }
+  }
 
   // Sims the game keeps without a name, such as the Grim Reaper: use their job instead
   function jobOnlyName(p) {
@@ -2374,7 +2393,7 @@ const S4A = (() => {
     const sib = s ? s.sib : (() => { const o = new Set(); for (const x of [par.M, par.F]) if (x) for (const c of kids.get(x) || []) if (c !== id) o.add(c); return [...o]; })();
     const p = model.people.get(id);
     return [[X('配偶', 'Spouse'), [...(spouseMap.get(id) || [])]], [X('未婚夫妻', 'Fiancé(e)'), [s && s.fiance]], [X('父亲', 'Father'), [par.F]], [X('母亲', 'Mother'), [par.M]],
-      [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []], [X('孩子的另一位家长', "Children's other parent"), coParentsOf(id)], [X('前配偶', 'Former spouses'), s ? s.ex : []]]
+      [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []], [X('暧昧对象', 'Lovers'), coParentsOf(id)], [X('前配偶', 'Former spouses'), s ? s.ex : []]]
       .map(([k, ids]) => [k, ids.filter(has)]).filter(r => r[1].length);
   }
   const avatarHTML = (p, cls = '') => {
