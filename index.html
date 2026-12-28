@@ -866,6 +866,8 @@ const S4G = (() => {
       if (!sim.household && sim.householdId) sim.household = households.get(sim.householdId) || '';
       if (sim.spouse === '0') sim.spouse = null;
       if (sim.fiance === '0') sim.fiance = null;
+      // reincarnation (Life & Death): gameplay_data 47 > 29 > 1 is the Sim of the past life
+      try { const gd = sub(b, first(s, 47)), rc = gd && sub(b, first(gd, 29)), past = rc && u64(b, first(rc, 1)); if (past && past !== '0') sim.pastLife = past; } catch (e) { /* optional */ }
       if (attrs) {
         const death = sub(b, first(attrs, 7));
         if (death) {
@@ -1316,6 +1318,7 @@ const S4A = (() => {
         if (p.first) { r.first = p.first; r.last = p.last; }
         Object.assign(r, { age: p.age, species: p.species, household: p.household || r.household || '',
           careers: p.careers, aspiration: p.aspiration, traits: p.traits, skills: p.skills, kinds: p.kinds, retired: p.retired || null });
+        if (p.pastLife) r.pastLife = A.idIndex[p.pastLife] || p.pastLife;
       }
       if (p.photo && !r.photoManual && (newer || !r.photo)) r.photo = p.photo;
       // Father Winter (career 183371) and his babies (trait 183361). The game writes the mother's spouse as the father.
@@ -1475,6 +1478,12 @@ const S4A = (() => {
       world = Object.assign({}, w, { households });
     }
     for (const sc of secrets) { const m = people.get(sc.mom); (m.secrets = m.secrets || []).push(sc); }
+    // reincarnation links, both ways
+    for (const [k, r] of Object.entries(A.sims)) {
+      if (!r.pastLife || !people.has(k)) continue;
+      const past = A.idIndex[r.pastLife] || r.pastLife; if (!people.has(past) || past === k) continue;
+      people.get(k).pastLife = past; (people.get(past).nextLives = people.get(past).nextLives || []).push(k);
+    }
     const romance = new Map();
     for (const [k, bits] of Object.entries(A.romance || {})) {
       const [a, c] = k.split('|'); if (!people.has(a) || !people.has(c)) continue;
@@ -2417,6 +2426,15 @@ const S4A = (() => {
     }
     return out;
   }
+  // every life of the same soul, from the first one on
+  function livesOf(id) {
+    const P = model.people, seen = new Set();
+    let first = id;
+    while (P.get(first) && P.get(first).pastLife && P.has(P.get(first).pastLife) && !seen.has(first)) { seen.add(first); first = P.get(first).pastLife; }
+    const out = [], walk = (x, depth) => { if (out.includes(x) || depth > 30) return; out.push(x); for (const n of (P.get(x) && P.get(x).nextLives) || []) walk(n, depth + 1); };
+    walk(first, 0);
+    return out;
+  }
   function coParentsOf(id) {
     const sp = new Set([...(spouseMap.get(id) || []), ...((simInfo.get(id) || {}).ex || [])]), out = new Set();
     for (const c of kids.get(id) || []) { const q = model.parents.get(c) || {}; for (const x of [q.M, q.F]) if (x && x !== id && !sp.has(x)) out.add(x); }
@@ -2443,7 +2461,8 @@ const S4A = (() => {
       partner = take(ro.partner), divorced = [...divorced0, ...take((s && s.ex) || [])], lover = take([...ro.secret, ...coParentsOf(id), ...ro.affair]);
     return [[X('配偶', 'Spouse'), spouse], [X('已故配偶', 'Late spouse'), late], [X('未婚夫妻', 'Fiancé(e)'), engaged], [X('恋人', 'Partner'), partner],
       [X('父亲', 'Father'), [par.F]], [X('母亲', 'Mother'), [par.M]], [X('兄弟姐妹', 'Siblings'), sib], [X('子女', 'Children'), kids.get(id) || []],
-      [X('前配偶', 'Former spouses'), divorced], [X('前任', 'Exes'), ex], [X('暧昧对象', 'Lovers'), lover]]
+      [X('前配偶', 'Former spouses'), divorced], [X('前任', 'Exes'), ex], [X('暧昧对象', 'Lovers'), lover],
+      [X('前世', 'Past life'), [model.people.get(id).pastLife]], [X('转世', 'Reborn as'), model.people.get(id).nextLives || []]]
       .map(([k, ids]) => [k, ids.filter(has)]).filter(r => r[1].length);
   }
   const avatarHTML = (p, cls = '') => {
@@ -2507,9 +2526,11 @@ const S4A = (() => {
         + (sc.how === 'player' ? `<button class="lk" data-pc="secret" data-pair="${sc.pair}" data-key="">${X('清除选择', 'Clear choice')}</button>` : '') + `</div>` : '';
       return `<div class="tl" style="color:var(--ink)">${head}</div>${cur}${pick}`;
     }).join('');
+    const lives = livesOf(id);
     body.push(`<h4>${X('家人', 'Family')}</h4>`
       + (fam.length ? `<dl class="rel">${fam.map(([k, ids]) => `<dt>${k}</dt><dd>${ids.map(x => `<button class="lk" data-pcopen="${x}">${esc(nameOf(model.people.get(x)))}</button>`).join('')}</dd>`).join('')}</dl>` : '')
-      + notes.map(n => `<div class="tl">${esc(n)}</div>`).join('') + secretHTML
+      + (lives.length >= 3 ? `<div class="tl">${X(`轮回 ${lives.length} 世：`, `${lives.length} lives: `)}${lives.map((x, i) => x === id ? `<b>${esc(nameOf(model.people.get(x)))}</b>` : `<button class="lk" data-pcopen="${x}">${esc(nameOf(model.people.get(x)))}</button>`).join(' → ')}</div>` : '')
+      + notes.filter(Boolean).map(n => `<div class="tl">${esc(n)}</div>`).join('') + secretHTML
       + (r ? `<div class="foot" style="margin-top:10px"><button class="ghost" data-pc="pf" data-role="F">${X('改父亲', 'Change father')}</button><button class="ghost" data-pc="pf" data-role="M">${X('改母亲', 'Change mother')}</button>`
         + (r.parentFix ? `<button class="ghost" data-pc="pfreset">${X('恢复游戏记录', 'Back to game record')}</button>` : '') + `</div><div id="pfBox"></div>` : ''));
     if (r) {
@@ -2885,6 +2906,8 @@ const S4A = (() => {
       if (cur.length) bits.push(X('职业: ', 'Career: ') + cur.join(LIST()));
       if (past.length) bits.push(X('曾任职业: ', 'Past careers: ') + past.join(LIST()));
       if (asp) bits.push(X('抱负: ', 'Aspiration: ') + asp);
+      if (p.pastLife && model.people.has(p.pastLife)) bits.push(X('前世: ', 'Past life: ') + nameOf(model.people.get(p.pastLife)));
+      if (p.nextLives && p.nextLives.length) bits.push(X('转世: ', 'Reborn as: ') + p.nextLives.map(x => nameOf(model.people.get(x))).join(LIST()));
       const tg = traitGroups(r, p.sex, p.age).find(g => g[0] === X('性格特征', 'Traits')); if (tg) bits.push(tg[0] + ': ' + tg[1].join(LIST()));
       p.infoNote = bits.join('; ');
     }
