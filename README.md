@@ -18,11 +18,14 @@ Note: everything runs locally in your browser. Your saves are never uploaded or 
 ### Features
 
 - **Family archive.** Each save you read is merged into the archive. Dead Sims and Sims removed by the game are kept. You can read several old saves at once to build the full family tree.
-- **Founder, generations and heirs.** Once you set a founder, every descendant is marked with a generation. You can mark one heir per generation. The founder and heirs have a gold border in the family tree.
+- **Founder, generations and heirs.** Once you set a founder, every descendant is marked with a generation. You can mark one heir per generation. The founder and heirs have a gold border in the family tree. You can keep several legacies in one archive.
 - **Ages, births and deaths.** Counted in game days. Sims first read as newborns or infants get an exact birth day. Birth and death days can also be entered by hand.
 - **Moving to a new save.** When you move your family into a new save through the Gallery library, the tool lists Sims who may be the same people. You choose which ones to merge. Days in the new save continue from the last day in the archive.
 - **Legacy view.** One row per generation, with the heir, partners, children, others in the generation and your notes. Copy it as text or export it as a CSV table.
 - **Careers, aspirations and traits.** Shows each Sim's career and level title, past careers, aspiration and traits. Past careers stay in the archive even after the game forgets them.
+- **Photos.** Game portraits found in the save are kept in the archive. The game only stores them for some Sims, so you can also upload your own photo, such as a screenshot.
+- **Past lives.** For a reincarnated Sim, the profile shows who they were in their past life, and the past life's profile shows who they were reborn as.
+- **Dynasties.** Dynasties from Royalty & Legacy are read from your saves and kept in the archive, with every head in turn, prestige, ideals, skills, unlocked perks, allies and rivals. Turn one into a legacy with one click.
 - **Notes.** Write notes for each Sim and each generation.
 - **Family tree, Sims list, households and matchmaking.**
 - **GEDCOM export.** Game days, generations, heirs and notes go into each person's notes.
@@ -32,7 +35,7 @@ Note: everything runs locally in your browser. Your saves are never uploaded or 
 1. Open the website.
 2. Choose or drop one or more save files. Saves are in `Documents\Electronic Arts\The Sims 4\saves\`. Backups such as `.ver0`, `.week.ver0` and `.month.ver0` can be read too.
 3. In the **Family Tree** tab, click the first generation Sim, then click **Set as founder** below the tree.
-4. In the **Legacy** tab, mark the heir of each generation.
+4. In the **Legacy Family** tab, mark the heir of each generation.
 5. Read your save after each play session to keep the archive up to date.
 
 ### Keep your archive safe
@@ -47,7 +50,7 @@ The archive is stored in your browser. Clearing browser data deletes it, and it 
 
 ### Related tools
 
-- [The Sims 4 Save Viewer](https://daisukez665.github.io/Sims4-family-tree/): family tree, Sims, lots and households in one save.
+- [The Sims 4 Save Viewer](https://daisukez665.github.io/TheSims4-save-viewer/): family tree, Sims, lots and households in a save.
 - [The Sims 4 NPC Guide](https://daisukez665.github.io/TheSims4-NPC/): premade households and their stories.
 
 ---
@@ -61,11 +64,14 @@ The archive is stored in your browser. Clearing browser data deletes it, and it 
 ### 功能
 
 - **家族档案。** 每次读取的存档都会合并进档案。去世的和被游戏清除的模拟市民都会保留。可以一次读取多个旧存档，合并完整族谱。
-- **始祖、代数和继承人。** 设好始祖后，每个后代都会标记第几代。每代可标一个继承人。族谱里始祖和继承人用金色边框标出。
+- **始祖、代数和继承人。** 设好始祖后，每个后代都会标记第几代。每代可标一个继承人。族谱里始祖和继承人用金色边框标出。可以同时管理多个传承家族。
 - **年龄及生卒时间。** 按游戏天数计算。第一次读到时还是新生儿或婴儿的小人，会有准确的出生日。出生天和去世天也可以手动填写。
 - **存档搬家年龄计算。** 用资料库把家族搬进新存档时，工具会列出可能是同一个人的小人，由你勾选要合并哪些。新存档的天数会接着档案的最后一天往下算。
 - **传承视图。** 每代一行，列出继承人、配偶、子女、本代其他人和你写的说明。可以复制成文字，或导出成 CSV 表格。
 - **职业、抱负和特征。** 显示每个小人的职业和职位、做过的职业、抱负和特征。游戏忘掉的旧职业，档案里也会留着。
+- **照片。** 存档里的游戏头像会存进档案。游戏只给部分小人存头像，所以也可以自己上传照片，比如游戏截图。
+- **前世和转世。** 转世的模拟市民，资料卡里会写前世是谁。前世的资料卡里也会写转世成了谁。
+- **世家。** 记录存档中各世家的历任家主、声望、理想、技能、已解锁的加成、盟友和对手。可一键将世家建成传承家族。
 - **说明。** 可以给每个小人和每一代写说明。
 - **族谱、小人列表、家庭和配对助手。**
 - **导出 GEDCOM。** 游戏天数、代数、继承人和说明都会写进每个人的备注。
@@ -75,7 +81,7 @@ The archive is stored in your browser. Clearing browser data deletes it, and it 
 1. 打开网页。
 2. 选择或拖入一个或多个存档文件。存档在 `文档\Electronic Arts\The Sims 4\saves\` 文件夹里。`.ver0`、`.week.ver0`、`.month.ver0` 这些备份也可以读取。
 3. 在 **族谱** 标签页点第一代的小人，再点族谱下面的 **设为始祖**。
-4. 在 **传承** 标签页标出每一代的继承人。
+4. 在 **传承家族** 标签页标出每一代的继承人。
 5. 每次玩完都读一下存档，档案就会一直跟上。
 
 ### 务必保存好档案
@@ -90,5 +96,5 @@ The archive is stored in your browser. Clearing browser data deletes it, and it 
 
 ### 相关工具
 
-- [模拟人生4 存档查看器](https://daisukez665.github.io/Sims4-family-tree/)：查看一个存档里的族谱、小人、用地和家庭。
+- [模拟人生4 存档查看器](https://daisukez665.github.io/TheSims4-save-viewer/)：查看存档里的族谱、小人、用地和家庭。
 - [模拟人生4 NPC图鉴](https://daisukez665.github.io/TheSims4-NPC/)：查看游戏预设家庭和他们的故事。

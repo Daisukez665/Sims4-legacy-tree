@@ -267,6 +267,7 @@ function track(name, title) {
         <div id="lgEmpty" class="hint"></div>
         <div id="lgHead" class="lghead"></div>
         <div id="lgList"></div>
+        <div id="dynList"></div>
         <div class="row lgacts" id="lgActs">
           <button class="ghost" id="lgCopy">复制为文字</button>
           <button class="ghost" id="lgCsv">导出表格（CSV）</button>
@@ -424,7 +425,7 @@ function track(name, title) {
 const EN = {
  "模拟人生4": "The Sims 4",
  "存档查看器": "Save Viewer",
- "查看存档里的族谱、模拟市民信息、城镇用地和家庭，还可以把族谱导出为 GEDCOM（.ged）文件，导入 Ahnenblatt、Gramps 等族谱软件。": "View the family trees, Sim details, towns, lots and households in your save. You can also export the family tree as a GEDCOM (.ged) file for genealogy software such as Ahnenblatt or Gramps.",
+ "查看存档里的族谱、模拟市民信息、城镇用地和家庭，还可以把族谱导出为 GEDCOM（.ged）文件，导入其他族谱软件。": "View the family trees, Sim details, towns, lots and households in your save. You can also export the family tree as a GEDCOM (.ged) file for other genealogy software.",
  "点击选择或拖入存档文件（.save）": "Click to choose a save file (.save), or drop it here",
  "存档位置：": "Save location: ",
  "文档\\Electronic Arts\\The Sims 4\\saves\\": "Documents\\Electronic Arts\\The Sims 4\\saves\\",
@@ -550,8 +551,6 @@ const EN = {
  "状态": "Status",
  "父母": "Parents",
  "配偶": "Spouse",
- "导入 Ahnenblatt": "Import into Ahnenblatt",
- "打开 Ahnenblatt，选择": "Open Ahnenblatt and choose ",
  "Datei → Öffnen": "File → Open",
  "（文件 → 打开）。英文界面是 File → Open。": ". In the German version it is Datei → Öffnen.",
  "文件类型选 GEDCOM（*.ged），选中下载的文件。": "Choose GEDCOM (*.ged) as the file type, then pick the file you downloaded.",
@@ -938,6 +937,25 @@ const S4G = (() => {
       model.meta = { guid: u64(b, first(top, 1)), day: (num(b, first(gpd, 1)) || 0) / TICKS_PER_DAY, slotName: str(b, first(slot, 9)) };
     } catch (e) { model.meta = { guid: null, day: 0 }; }
     // hidden paternity (Secrets): relationship bit 496939 "SecretChild_RealParents" links the mother and the real father
+    // dynasties (Royalty & Legacy): gameplay_data 60 > 1
+    model.dynasties = [];
+    try {
+      const slot = sub(b, first(top, 2)), gpd = slot && sub(b, first(slot, 8)), ds = gpd && sub(b, first(gpd, 60));
+      const f64s = (list) => { const out = []; for (const e of list) { if (e.wt === 1) out.push(u64(b, e)); else if (e.wt === 2) for (let p = e.s; p + 8 <= e.e; p += 8) out.push(u64(b, { wt: 1, s: p })); } return out; };
+      const idOf = (e) => { const v = u64(b, e); return v && v !== '0' ? v : null; };
+      for (const de of all(ds, 1)) {
+        const d = sub(b, de); if (!d) continue;
+        const pv = num(b, first(d, 13));
+        model.dynasties.push({
+          id: u64(b, first(d, 1)), name: str(b, first(d, 2)), desc: str(b, first(d, 10)), head: idOf(first(d, 4)), heir: idOf(first(d, 5)),
+          members: all(d, 6).map(me => { const m = sub(b, me); return { id: u64(b, first(m, 1)), rank: num(b, first(m, 4)) || 0, black: num(b, first(m, 6)) === 1 }; }),
+          values: f64s(all(d, 7)), allies: f64s(all(d, 8)), rivals: f64s(all(d, 9)),
+          // unlocked perks sit in the bucks entry 294913 > 3 > 1
+          perks: all(d, 12).map(e => sub(b, e)).filter(x => x && num(b, first(x, 1)) === 294913).flatMap(x => all(x, 3).map(pe => u64(b, first(sub(b, pe), 1)))).filter(Boolean),
+          prestige: pv == null ? null : new DataView(new Uint32Array([pv >>> 0]).buffer).getFloat32(0, true),
+        });
+      }
+    } catch (e) { /* dynasties are optional */ }
     // romantic status bits (married, engaged, widowed, divorced…) for each pair
     model.secretPairs = []; model.romance = [];
     try {
@@ -1363,6 +1381,19 @@ const S4A = (() => {
     for (const k of model.exSpouses || []) { const [a, b] = k.split('|'); pair('exSpouses', a, b); }
     // someone who was a spouse and is now an ex: keep only as ex
     for (const r of Object.values(A.sims)) if (r.exSpouses && r.spouses) r.spouses = r.spouses.filter(x => !r.exSpouses.includes(x));
+    // dynasties: keep the latest state, every member ever seen and every head in turn
+    A.dynasties = A.dynasties || {};
+    const dkey = (x) => (x ? A.idIndex[x] || null : null);
+    for (const d of model.dynasties || []) {
+      const D = A.dynasties[d.id] = A.dynasties[d.id] || { heads: [], former: [] };
+      const members = d.members.map(m => ({ key: dkey(m.id), rank: m.rank, black: m.black })).filter(m => m.key);
+      const nowKeys = members.map(m => m.key);
+      for (const m of D.members || []) if (!nowKeys.includes(m.key) && !D.former.includes(m.key)) D.former.push(m.key);
+      D.former = D.former.filter(k => !nowKeys.includes(k));
+      const head = dkey(d.head);
+      if (head && D.heads[D.heads.length - 1] !== head) D.heads.push(head);
+      Object.assign(D, { id: d.id, name: d.name, desc: d.desc, head, heir: dkey(d.heir), members, values: d.values, allies: d.allies, rivals: d.rivals, prestige: d.prestige, perks: d.perks || [] });
+    }
     A.romance = A.romance || {};
     for (const [a, c, bits] of model.romance || []) {
       const ka = A.idIndex[a], kc = A.idIndex[c]; if (!ka || !kc || ka === kc) continue;
@@ -2489,7 +2520,8 @@ const S4A = (() => {
     if (isF) lg.push(`<span class="tag gold">${X('始祖', 'Founder')}</span>`);
     if (hg) lg.push(`<span class="tag gold">♛ ${X(`第 ${hg} 代继承人`, `Gen ${hg} heir`)}</span>`);
     if (g && !isF && !hg) lg.push(`<span class="tag">${esc(genLabel(g))}</span>`);
-    if (lg.length) body.push(`<h4>${X('十代挑战', 'Legacy')}</h4><div class="tags">${lg.join('')}</div>`);
+    for (const x of dynastiesOf(id)) lg.push(`<span class="tag ${/家主|Head/.test(x.role) && !/前|Former/.test(x.role) ? 'gold' : ''}">${esc(dynName(x.D))} · ${esc(x.role)}${x.rank ? X(` · 排名第 ${x.rank}`, ` · rank ${x.rank}`) : ''}${x.black ? X(' · 害群之马', ' · black sheep') : ''}</span>`);
+    if (lg.length) body.push(`<h4>${X('十代挑战与世家', 'Legacy and dynasty')}</h4><div class="tags">${lg.join('')}</div>`);
     const life = lifeBasics(p);
     if (life.length) body.push(`<h4>${X('生平', 'Life')}</h4><div class="life">${life.map(x => `<div>${esc(x)}</div>`).join('')}</div>`);
     if (r) {
@@ -2619,6 +2651,62 @@ const S4A = (() => {
   // ================= legacy: founder, generations, heirs =================
   let genOf = new Map();
   const genLabel = (g) => X(`第 ${g} 代`, `Gen ${g}`);
+  // ===== dynasties from the game (Royalty & Legacy) =====
+  function perkList(ids) {
+    const P = (window.S4N && S4N.dp) || {}, best = new Map();
+    for (const id of ids || []) { const v = P[id]; if (!v) continue; const g = v[3]; if (!best.has(g) || best.get(g)[2] < v[2]) best.set(g, v); }
+    return [...best.values()].map(v => ({ name: X(v[0] || v[1], v[1] || v[0]) + (v[2] ? X(` ${v[2]} 级`, ` (level ${v[2]})`) : ''), desc: X(v[4] || v[5], v[5] || v[4]) }));
+  }
+  const dynName = (D) => D ? X(`${D.name}世家`, `The ${D.name} Dynasty`) : '';
+  const valName = (id) => { const v = window.S4N && S4N.dv && S4N.dv[id]; return v ? X(v[0] || v[1], v[1] || v[0]) : ''; };
+  function dynastiesOf(key) {
+    const out = [];
+    for (const D of Object.values(archive.dynasties || {})) {
+      const m = (D.members || []).find(x => x.key === key);
+      const role = D.head === key ? X('家主', 'Head') : D.heir === key ? X('继承人', 'Heir') : m ? X('成员', 'Member') : (D.heads || []).includes(key) ? X('前任家主', 'Former head') : (D.former || []).includes(key) ? X('前成员', 'Former member') : '';
+      if (role) out.push({ D, role, rank: m && m.rank, black: m && m.black });
+    }
+    return out;
+  }
+  function renderDynasties() {
+    const box = $('dynList'); if (!box) return;
+    const list = Object.values(archive.dynasties || {}).filter(D => D.name);
+    if (!list.length) { box.innerHTML = ''; return; }
+    const P = model ? model.people : new Map();
+    const who = (k) => k && P.has(k) ? `<a href="#" data-focus="${k}">${esc(nameOf(P.get(k)))}</a>` : '';
+    const linked = new Set((archive.legacies || []).map(L => L.dynasty).filter(Boolean));
+    box.innerHTML = `<h3 style="margin:22px 0 6px">${X('游戏里的世家', 'Dynasties in the game')}</h3><p class="hint">${X('读取存档时，游戏里的世家会自动存进档案。点“建成传承家族”，就用这个世家的始任家主当始祖。', 'Dynasties from your saves are kept in the archive. “Make a legacy” uses the first head of the dynasty as the founder.')}</p>`
+      + list.sort((a, b) => (b.prestige || 0) - (a.prestige || 0)).map(D => {
+        const mem = [...(D.members || [])].sort((a, b) => (a.rank || 99) - (b.rank || 99));
+        const ideals = (D.values || []).filter(v => window.S4N && S4N.dv && S4N.dv[v] && S4N.dv[v][2] === 1).map(valName).filter(Boolean);
+        const skills = (D.values || []).filter(v => window.S4N && S4N.dv && S4N.dv[v] && S4N.dv[v][2] === 2).map(valName).filter(Boolean);
+        const dn = (ids) => (ids || []).map(id => archive.dynasties[id] ? dynName(archive.dynasties[id]) : '').filter(Boolean).join(LIST());
+        const rows = [
+          [X('家主', 'Head'), who(D.head)], [X('继承人', 'Heir'), who(D.heir)],
+          [X('成员', 'Members'), mem.map(m => who(m.key) + (m.black ? `<span class="chip grey" style="margin-left:4px">${X('害群之马', 'Black sheep')}</span>` : '')).filter(Boolean).join(LIST())],
+          [X('历任家主', 'Heads in turn'), (D.heads || []).length > 1 ? D.heads.map(who).filter(Boolean).join(' → ') : ''],
+          [X('前成员', 'Former members'), (D.former || []).map(who).filter(Boolean).join(LIST())],
+          [X('理想', 'Ideals'), ideals.join(LIST())], [X('技能', 'Skills'), skills.join(LIST())],
+          [X('加成', 'Perks'), perkList(D.perks).map(k => `<span title="${esc(k.desc)}">${esc(k.name)}</span>`).join(LIST())],
+          [X('盟友', 'Allies'), dn(D.allies)], [X('对手', 'Rivals'), dn(D.rivals)]].filter(r => r[1]);
+        return `<div class="gen"><div class="gh"><b>${esc(dynName(D))}</b>${D.prestige != null ? `<span class="chip">${X('声望', 'Prestige')} ${Math.round(D.prestige).toLocaleString()}</span>` : ''}`
+          + (linked.has(D.id) ? `<span class="chip grey">${X('已建成传承家族', 'Legacy made')}</span>` : `<button class="ghost" data-dynlegacy="${D.id}" style="margin-left:auto">${X('建成传承家族', 'Make a legacy')}</button>`) + `</div>`
+          + (D.desc ? `<div class="hint" style="margin:6px 0">${esc(D.desc)}</div>` : '')
+          + `<div class="others">${rows.map(([k, v]) => `<div><span class="k">${k}</span>${v}</div>`).join('')}</div></div>`;
+      }).join('');
+  }
+  $('dynList').addEventListener('click', async (e) => {
+    const f = e.target.closest('[data-focus]'); if (f) { e.preventDefault(); openCard(f.dataset.focus); return; }
+    const b = e.target.closest('[data-dynlegacy]'); if (!b) return;
+    const D = archive.dynasties[b.dataset.dynlegacy]; if (!D) return;
+    LG();
+    const founder = (D.heads || []).find(k => model.people.has(k)) || D.head || null;
+    const cur = LG(), empty = !cur.founder && !Object.keys(cur.heirs || {}).length && !cur.name;
+    if (empty) Object.assign(cur, { name: dynName(D), founder, heirs: {}, dynasty: D.id });
+    else { const id = 'L' + Date.now().toString(36); archive.legacies.push({ id, name: dynName(D), founder, heirs: {}, genNotes: {}, dynasty: D.id }); archive.curLegacy = id; }
+    await saveArchive(); afterLegacyChange();
+  });
+
   // several legacies (dynasties) in one archive; LG() is the one shown now
   function LG() {
     const A = archive;
@@ -2738,7 +2826,7 @@ const S4A = (() => {
     return all.length ? careerText(all[0], p.sex, p.age) : '';
   }
   function renderLegacy() {
-    renderLegacyBar();
+    renderLegacyBar(); renderDynasties();
     if (!$('lgList')) return;
     const show = (on) => { $('lgActs').style.display = on ? '' : 'none'; };
     if (!model) { $('lgEmpty').textContent = X('先读取存档。', 'Read a save first.'); $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return; }
