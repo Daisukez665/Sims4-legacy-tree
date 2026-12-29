@@ -2311,10 +2311,12 @@ const S4A = (() => {
     }
     await saveArchive(); renderArchive(); rebuild();
   });
+  // local date and time for file names, to the second: 2026-12-29_163005
+  const stamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
   $('archExport').onclick = async () => {
     const text = JSON.stringify(archive);
-    const name = 'sims4-family-archive-' + new Date().toISOString().slice(0, 10) + '.json';
-    track('archive-export', '存档查看器：导出档案');
+    const name = 'sims4-family-archive-' + stamp() + '.json';
+    track('archive-export', '族谱管理器：导出档案');
     if (downloads) {
       try { await downloads.save({ filename: name, data: text }); status(X('已导出档案 ', 'Archive exported: ') + name); }
       catch (e) { if (e && e.code !== 'declined') status(X('导出失败：', 'Could not export: ') + (e.message || e.code), true); }
@@ -2916,7 +2918,7 @@ const S4A = (() => {
   };
   $('lgCsv').onclick = async () => {
     const csv = '\uFEFF' + legacyTable().map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
-    const name = 'sims4-legacy.csv';
+    const name = 'sims4-legacy-' + stamp() + '.csv';
     if (downloads) { try { await downloads.save({ filename: name, data: csv }); } catch (e) { /* declined */ } return; }
     const a = document.createElement('a'); a.download = name;
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -3009,6 +3011,7 @@ const S4A = (() => {
     const text = S4G.gedcom(model, keep, { file: fileName });
     let base = fileName || 'sims4';
     if (opts().scope === 'family' && rootId) base += '_' + (model.people.get(rootId).last || 'family');
+    base += '-' + stamp();
     if (downloads) {
       try {
         await downloads.save({ filename: base + '.zip', data: zip(base + '.ged', new TextEncoder().encode(text)) });
