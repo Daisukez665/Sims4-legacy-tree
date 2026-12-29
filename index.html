@@ -127,6 +127,12 @@
   .gen .crown { color: #c99a06; margin-right: 4px; }
   .gen .meta { color: var(--muted); font-size: 13px; margin: 2px 0 6px; line-height: 1.7; }
   .gen .others { font-size: 13px; line-height: 1.8; }
+  .dynbox { padding: 14px 0; border-top: 1px solid var(--line); }
+  .dynbox .gh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .dynbox .gh b { font-size: 16px; }
+  .dynbox .others { font-size: 13px; line-height: 1.8; }
+  .dynbox .others .k { color: var(--muted); margin-right: 6px; }
+  .dynbox a { color: var(--grd); }
   .gen .others .k { color: var(--muted); margin-right: 4px; }
   .gen textarea { width: 100%; min-height: 40px; margin-top: 6px; font: inherit; font-size: 13.5px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--ink); resize: vertical; }
   .gen.nohe .heir { color: var(--muted); font-weight: 400; }
@@ -2508,7 +2514,8 @@ const S4A = (() => {
     const r = p.rec || null, g = genOf.get(id), hg = heirGen(id), isF = LG().founder === id;
     const s = simInfo.get(id);
     const sub = [sexLabel[p.sex], tr(p.age), kindText(p), p.archived ? X('已被游戏清除', 'Removed by the game') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
-    const where = [s && s.hh ? (s.hh.name || '') : p.household, s && s.lot ? trName(s.lot.name) : ''].filter(Boolean).join(' · ');
+    const hhN = s && s.hh ? (s.hh.name || '') : p.household;
+    const where = [hhN ? X('家庭：', 'Household: ') + hhN : '', s && s.lot ? X('住址：', 'Home: ') + trName(s.lot.name) + (townName(s.lot.town) ? X('（' + townName(s.lot.town) + '）', ' (' + townName(s.lot.town) + ')') : '') : ''].filter(Boolean).join(X('　', ' · '));
     $('pcHead').innerHTML = avatarHTML(p, isF || hg ? 'main' : '')
       + `<div style="min-width:0"><h3>${esc(nameOf(p))}${p.dead ? ' ✝' : ''}</h3><p>${esc(sub)}</p>${spouseLine(id) ? `<p>${spouseLine(id)}</p>` : ''}${where ? `<p>${esc(where)}</p>` : ''}`
       + (r ? `<div class="phacts"><button class="btn-s" data-pc="up">${photoOf(p) ? X('换一张照片', 'Change photo') : X('上传照片', 'Upload photo')}</button>`
@@ -2689,7 +2696,7 @@ const S4A = (() => {
           [X('理想', 'Ideals'), ideals.join(LIST())], [X('技能', 'Skills'), skills.join(LIST())],
           [X('加成', 'Perks'), perkList(D.perks).map(k => `<span title="${esc(k.desc)}">${esc(k.name)}</span>`).join(LIST())],
           [X('盟友', 'Allies'), dn(D.allies)], [X('对手', 'Rivals'), dn(D.rivals)]].filter(r => r[1]);
-        return `<div class="gen"><div class="gh"><b>${esc(dynName(D))}</b>${D.prestige != null ? `<span class="chip">${X('声望', 'Prestige')} ${Math.round(D.prestige).toLocaleString()}</span>` : ''}`
+        return `<div class="dynbox"><div class="gh"><b>${esc(dynName(D))}</b>${D.prestige != null ? `<span class="chip">${X('声望', 'Prestige')} ${Math.round(D.prestige).toLocaleString()}</span>` : ''}`
           + (linked.has(D.id) ? `<span class="chip grey">${X('已建成传承家族', 'Legacy made')}</span>` : `<button class="ghost" data-dynlegacy="${D.id}" style="margin-left:auto">${X('建成传承家族', 'Make a legacy')}</button>`) + `</div>`
           + (D.desc ? `<div class="hint" style="margin:6px 0">${esc(D.desc)}</div>` : '')
           + `<div class="others">${rows.map(([k, v]) => `<div><span class="k">${k}</span>${v}</div>`).join('')}</div></div>`;
