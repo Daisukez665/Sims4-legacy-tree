@@ -127,6 +127,11 @@
   .gen .crown { color: #c99a06; margin-right: 4px; }
   .gen .meta { color: var(--muted); font-size: 13px; margin: 2px 0 6px; line-height: 1.7; }
   .gen .others { font-size: 13px; line-height: 1.8; }
+  #archReadsBody td { white-space: nowrap; }
+  #archReadsBody .addedrow td { white-space: normal; line-height: 1.9; background: var(--soft, #f6f8f4); }
+  .addtog { color: var(--grd); white-space: nowrap; }
+  .status .addtog { margin: 0 4px; padding: 1px 10px; }
+  .status .stlist { margin-top: 6px; line-height: 1.9; }
   .dynbox { padding: 14px 0; border-top: 1px solid var(--line); }
   .dynbox .gh { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   .dynbox .gh b { font-size: 16px; }
@@ -251,8 +256,11 @@ function track(name, title) {
       <input type="file" id="archFile" accept=".json" hidden>
     </div>
     <details id="archSaves" style="margin-top:10px"><summary>存档时间线</summary>
-      <p class="hint">游戏只记录每个存档自己的天数。新存档会接在档案最后一天之后。顺序不对的话，可以改“起始天”。</p>
-      <div class="tablewrap"><table><thead><tr><th>存档</th><th>最后读取的文件</th><th class="num">存档内天数</th><th class="num">起始天</th></tr></thead><tbody id="archSavesBody"></tbody></table></div>
+      <p class="hint">同一局游戏无论保存多少次，都算一个存档，每次读取都会更新它，并记入更新记录。游戏只记录每个存档自己的天数。新存档会接在档案最后一天之后。顺序不对的话，可以改“起始天”。</p>
+      <div class="tablewrap"><table><thead><tr><th>存档</th><th>最后读取的文件</th><th>最后更新</th><th class="num">更新次数</th><th class="num">存档内天数</th><th class="num">起始天</th></tr></thead><tbody id="archSavesBody"></tbody></table></div>
+      <details style="margin-top:10px"><summary>更新记录</summary>
+        <div class="tablewrap"><table><thead><tr><th>更新时间</th><th>存档</th><th>文件</th><th class="num">游戏内天数</th><th class="num">新加入档案</th></tr></thead><tbody id="archReadsBody"></tbody></table></div>
+      </details>
     </details>
   </section>
 
@@ -623,6 +631,14 @@ Object.assign(EN, {
   "存档": "Save",
   "最后读取的文件": "Last file read",
   "存档内天数": "Days in this save",
+ "更新次数": "Updates",
+ "最后更新": "Last updated",
+ "更新记录": "Update history",
+ "更新时间": "Updated at",
+ "文件": "File",
+ "游戏内天数": "Game day",
+ "新加入档案": "New in archive",
+ "同一局游戏无论保存多少次，都算一个存档，每次读取都会更新它，并记入更新记录。游戏只记录每个存档自己的天数。新存档会接在档案最后一天之后。顺序不对的话，可以改“起始天”。": "One game counts as one save however often you save it. Each read updates it and is added to the update history. The game counts days separately in each save. A new save starts after the last day in the archive. Change the start day if the order is wrong.",
   "起始天": "Starts on day",
   "全选": "Select all",
   "全不选": "Select none",
@@ -1326,7 +1342,7 @@ const S4A = (() => {
     sv.loads++; sv.file = fileName; if (meta.slotName) sv.name = meta.slotName;
     const G = (local) => (local == null ? null : sv.offset + local);
     const now = G(meta.day);
-    const stats = { added: 0, updated: 0, linked: 0, restoredNames: 0 };
+    const stats = { added: 0, updated: 0, linked: 0, restoredNames: 0, addedKeys: [] };
 
     // which archive keys are already used by sims in this save (avoid double linking)
     const usedKeys = new Set();
@@ -1342,7 +1358,7 @@ const S4A = (() => {
       if (!k) {
         k = p.id; keyOf.set(p.id, k); A.idIndex[p.id] = k;
         A.sims[k] = { key: k, ids: [p.id], first: '', last: '', sex: 'U', saves: [], stageStart: {}, note: '' };
-        stats.added++;
+        stats.added++; stats.addedKeys.push(k);
       }
       return A.sims[k];
     };
@@ -1433,6 +1449,13 @@ const S4A = (() => {
       if (!A.secretPairs.includes(k)) A.secretPairs.push(k);
     }
     A.updated = Date.now();
+    // every read of this save, so repeated saves of one game show up one by one
+    sv.reads = sv.reads || []; sv.updatedAt = Date.now();
+    // only people with a name count as new: nameless ancestors are just links in the tree
+    stats.addedKeys = stats.addedKeys.filter(k => A.sims[k] && (A.sims[k].first || A.sims[k].last || A.sims[k].fullKey));
+    const lastR = sv.reads[sv.reads.length - 1];
+    if (!(lastR && lastR.file === fileName && Math.abs(lastR.day - meta.day) < 1e-6 && Date.now() - lastR.at < 5000)) sv.reads.push({ at: Date.now(), file: fileName, day: meta.day, added: stats.addedKeys.length, addedKeys: stats.addedKeys.slice(0, 300) });
+    if (sv.reads.length > 300) sv.reads.splice(0, sv.reads.length - 300);
     return { guid, isNewSave, now, stats };
   }
 
@@ -1575,7 +1598,19 @@ const S4A = (() => {
 (() => {
   const $ = (id) => document.getElementById(id);
   let model = null, fileName = '', rootId = null, doneMsg = null;
-  const status = (msg, err) => { $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); };
+  // msg may carry a list of new people: { text, n, keys } shows "N 人 ▸" that unfolds the names
+  const status = (msg, err) => {
+    const el = $('status'); el.className = 'status' + (err ? ' err' : '');
+    if (!msg || typeof msg === 'string') { el.textContent = msg || ''; return; }
+    const link = (k) => `<span class="namelink" data-focus="${esc(k)}">${esc(recName(k))}</span>`;
+    el.innerHTML = esc(msg.text[0]) + (msg.keys.length ? `<button class="lk addtog" data-stog>${X(`${msg.n} 人 ▸`, `${msg.n} ▸`)}</button>` : X(`${msg.n} 人`, `${msg.n}`)) + esc(msg.text[1])
+      + (msg.keys.length ? `<div class="sm stlist" hidden>${msg.keys.map(link).join(LIST())}</div>` : '');
+  };
+  $('status').addEventListener('click', (e) => {
+    const tg = e.target.closest('[data-stog]');
+    if (tg) { const l = $('status').querySelector('.stlist'); l.hidden = !l.hidden; tg.textContent = tg.textContent.replace(l.hidden ? '▾' : '▸', l.hidden ? '▸' : '▾'); return; }
+    const f = e.target.closest('[data-focus]'); if (f && model && model.people.has(f.dataset.focus)) { showTab('tree'); setFocus(f.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   const ancName = (p) => { const a = p && p.fullKey && window.S4N && S4N.an && S4N.an[p.fullKey]; return a ? X(a[0] || a[1], a[1] || a[0]).replace(/[•·]/g, ' ') : ''; };
   // title, home region and death of a premade ancestor
   const ancInfo = (p) => {
@@ -1675,7 +1710,9 @@ const S4A = (() => {
       clearTrail();
       indexModel(); computeGens(); zoom = 1; focusId = (LG().founder && model.people.has(LG().founder)) ? LG().founder : pickDefaultFocus(); initWorld(); initSims(); showTab(LG().founder ? 'legacy' : 'tree');
       const st = res.stats;
-      doneMsg = () => X('读取完成：', 'Loaded: ') + file.name + X(`。档案新增 ${st.added} 人` + (st.linked ? `，合并 ${st.linked} 人` : ''), `. ${st.added} added to the archive` + (st.linked ? `, ${st.linked} merged` : ''));
+      const nk = st.addedKeys || [];
+      doneMsg = () => ({ n: nk.length, keys: nk,
+        text: [X('读取完成：', 'Loaded: ') + file.name + X('。档案新增 ', '. Added to the archive: '), (st.linked ? X(`，合并 ${st.linked} 人`, `, ${st.linked} merged`) : '') + X('。', '.')] });
       status(doneMsg());
       track('save-load', '存档查看器：读取存档');
       return true;
@@ -2341,9 +2378,30 @@ const S4A = (() => {
     const when = archive.updated ? new Date(archive.updated).toLocaleString(X('zh-CN', 'en-CA'), { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     $('archInfo').innerHTML = X(`档案里有 <b>${named}</b> 个有名字的人，来自 ${saves.length} 个存档，最新到${S4A.fmtDay(last)}（${S4A.fmtYear(last)}）。更新于 ${when}。`,
       `The archive holds <b>${named}</b> named Sims from ${saves.length} ${saves.length === 1 ? 'save' : 'saves'}, up to ${S4A.fmtDay(last)} (${S4A.fmtYear(last)}). Updated ${when}`);
-    $('archSavesBody').innerHTML = saves.map(v => `<tr><td>${esc(v.name || '')}</td><td class="sm">${esc(v.file || '')}</td><td class="num">${Math.floor(v.firstLocal) + 1}${X(' 到 ', ' to ')}${Math.floor(v.lastLocal) + 1}</td>`
+    const fmt = (t) => new Date(t).toLocaleString(X('zh-CN', 'en-CA'), { year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    $('archSavesBody').innerHTML = saves.map(v => `<tr><td>${esc(v.name || '')}</td><td class="sm">${esc(v.file || '')}</td><td class="sm">${v.reads && v.reads.length ? esc(fmt(v.reads[v.reads.length - 1].at)) : (v.updatedAt ? esc(fmt(v.updatedAt)) : '')}</td><td class="num">${v.loads || 0}</td><td class="num">${Math.floor(v.firstLocal) + 1}${X(' 到 ', ' to ')}${Math.floor(v.lastLocal) + 1}</td>`
       + `<td class="num"><input class="daynum" type="number" step="1" data-guid="${esc(v.guid)}" value="${Math.round(v.offset)}"></td></tr>`).join('');
+    const reads = saves.flatMap(v => (v.reads || []).map(r => ({ ...r, name: v.name }))).sort((a, b) => b.at - a.at);
+    $('archReadsBody').innerHTML = reads.length ? reads.map(r => `<tr><td class="sm">${esc(fmt(r.at))}</td><td>${esc(r.name || '')}</td><td class="sm">${esc(r.file || '')}</td><td class="num">${Math.floor(r.day) + 1}</td>${addedCell(r)}`).join('')
+      : `<tr><td colspan="5" class="sm">${X('从这个版本开始记录，以前的更新只有次数，没有明细。', 'Updates are recorded from this version on. Earlier ones only count towards the total.')}</td></tr>`;
   }
+  // who joined the archive in one update: the count, with the names folded away
+  const recName = (k) => { const r = archive.sims[k]; if (!r) return ''; return ancName(r) || ((r.first || '') + ' ' + (r.last || '')).trim(); };
+  function addedCell(r) {
+    const keys = (r.addedKeys || []).filter(k => archive.sims[k]);
+    if (!keys.length) return `<td class="num sm">${r.added || 0}</td></tr>`;
+    const link = (k) => `<span class="namelink" data-focus="${esc(k)}">${esc(recName(k))}</span>`;
+    const n = Math.max(r.added || 0, keys.length);
+    // the names go in a full-width row under the update, shown on click
+    return `<td class="num"><button class="lk addtog" data-addtog>${X(`${n} 人 ▸`, `${n} ▸`)}</button></td></tr>`
+      + `<tr class="addedrow" hidden><td colspan="5" class="sm">${keys.map(link).join(LIST())}${n > keys.length ? X(` 等 ${n} 人`, ` and ${n - keys.length} more`) : ''}</td></tr>`;
+  }
+  $('archReadsBody').addEventListener('click', (e) => {
+    const tg = e.target.closest('[data-addtog]');
+    if (tg) { const row = tg.closest('tr').nextElementSibling; row.hidden = !row.hidden; tg.textContent = tg.textContent.replace(row.hidden ? '▾' : '▸', row.hidden ? '▸' : '▾'); return; }
+    const s = e.target.closest('[data-focus]'); if (!s || !model || !model.people.has(s.dataset.focus)) return;
+    showTab('tree'); setFocus(s.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   function rebuild() { if (!model) return; model = S4A.toModel(archive, raw); showStats(); refresh(); indexModel(); computeGens(); initWorld(); initSims(); renderTree(); renderLegacy(); }
   $('archSavesBody').addEventListener('change', async (e) => {
     const inp = e.target.closest('[data-guid]'); if (!inp) return;
