@@ -202,9 +202,14 @@ function gcStart() {
   const g = window.goatcounter, base = g.get_data;
   g.get_data = (v) => { const d = base(v); delete d.q; return d; };
   gcReady = true; g.count(); gcWait.splice(0).forEach((e) => g.count(e));
+  track('legacy-open', '族谱管理器：打开页面');
 }
+const LANG_NAME = { zh: '中文', en: 'English', fr: 'Français' };
+function curLang() { try { return LANG; } catch (_) { return 'zh'; } }
 function track(name, title) {
-  const e = { path: name, title: title || name, event: true };
+  // every event carries the page language the visitor is using, e.g. legacy-save-load/en
+  const l = curLang();
+  const e = { path: name + '/' + l, title: (title || name) + ' [' + (LANG_NAME[l] || l) + ']', event: true };
   try { if (gcReady) window.goatcounter.count(e); else if (gcWait.length < 20) gcWait.push(e); } catch (_) {}
 }
 </script>
@@ -1714,7 +1719,7 @@ const S4A = (() => {
       doneMsg = () => ({ n: nk.length, keys: nk,
         text: [X('读取完成：', 'Loaded: ') + file.name + X('。档案新增 ', '. Added to the archive: '), (st.linked ? X(`，合并 ${st.linked} 人`, `, ${st.linked} merged`) : '') + X('。', '.')] });
       status(doneMsg());
-      track('save-load', '存档查看器：读取存档');
+      track('legacy-save-load', '族谱管理器：读取存档');
       return true;
     } catch (err) {
       console.error(err);
@@ -2421,7 +2426,7 @@ const S4A = (() => {
   $('archExport').onclick = async () => {
     const text = JSON.stringify(archive);
     const name = 'sims4-family-archive-' + stamp() + '.json';
-    track('archive-export', '族谱管理器：导出档案');
+    track('legacy-archive-export', '族谱管理器：导出档案');
     if (downloads) {
       try { await downloads.save({ filename: name, data: text }); status(X('已导出档案 ', 'Archive exported: ') + name); }
       catch (e) { if (e && e.code !== 'declined') status(X('导出失败：', 'Could not export: ') + (e.message || e.code), true); }
@@ -2692,7 +2697,7 @@ const S4A = (() => {
       $('pcBirth').onchange = () => { r.manualBirth = val($('pcBirth').value); cardDirty = true; saveArchive(); openCard(id); };
       $('pcDeath').onchange = () => { r.manualDeath = val($('pcDeath').value); cardDirty = true; saveArchive(); openCard(id); };
     }
-    if (!$('pcDlg').open) { $('pcDlg').showModal(); track('card-open', '族谱管理器：打开资料卡'); }
+    if (!$('pcDlg').open) { $('pcDlg').showModal(); track('legacy-card-open', '族谱管理器：打开资料卡'); }
     $('pcBody').scrollTop = 0;
   }
   function closeCard() { if ($('pcDlg').open) $('pcDlg').close(); }
@@ -2729,7 +2734,7 @@ const S4A = (() => {
   }
   $('pcFile').onchange = async (e) => {
     const f = e.target.files[0]; e.target.value = ''; const p = model.people.get(cardId); if (!f || !p || !p.rec) return;
-    try { p.rec.photo = await uploadURL(f); p.rec.photoManual = true; track('photo-upload', '族谱管理器：上传照片'); }
+    try { p.rec.photo = await uploadURL(f); p.rec.photoManual = true; track('legacy-photo-upload', '族谱管理器：上传照片'); }
     catch (err) { status(X('这张图片读不出来', 'This image could not be read')); return; }
     cardDirty = true; await saveArchive(); openCard(cardId);
   };
@@ -2755,7 +2760,7 @@ const S4A = (() => {
     $('phUp').onclick = () => $('phFile').click();
     $('phFile').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
-      try { r.photo = await uploadURL(f); r.photoManual = true; track('photo-upload', '族谱管理器：上传照片'); }
+      try { r.photo = await uploadURL(f); r.photoManual = true; track('legacy-photo-upload', '族谱管理器：上传照片'); }
       catch (err) { status(X('这张图片读不出来', 'This image could not be read')); return; }
       await saveArchive(); renderTree(); renderTreeEdit(); renderLegacy();
     };
@@ -3081,6 +3086,7 @@ const S4A = (() => {
   $('lang').onclick = () => {
     LANG = LANG === 'en' ? 'zh' : 'en';
     try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+    track('legacy-lang', '族谱管理器：切换语言');
     applyStatic();
     ['pick', 'tpick', 'mPick'].forEach(id => { $(id).style.display = 'none'; });
     if (!model) { if (!$('status').classList.contains('err')) status(''); return; }
@@ -3099,7 +3105,7 @@ const S4A = (() => {
 
   $('dl').onclick = async () => {
     const keep = current();
-    track('save-export-ged', '存档查看器：导出 GEDCOM');
+    track('legacy-save-export-ged', '族谱管理器：导出 GEDCOM');
     for (const p of model.people.values()) {
       const r = p.rec; p.infoNote = '';
       if (!r) continue;
