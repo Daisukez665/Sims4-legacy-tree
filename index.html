@@ -934,6 +934,12 @@ const S4G = (() => {
         const n = sub(b, ne);
         const node = { id: u64(b, first(n, 1)), first: str(b, first(n, 2)), last: str(b, first(n, 3)),
           sex: GENDER[num(b, first(n, 8))] || 'U', unknown: num(b, first(n, 9)) === 1, edges: [] };
+        // premade ancestors (Royalty & Legacy and others): the name, title and death come as game text keys
+        try {
+          const nk = sub(b, first(n, 5)); if (nk) node.nameKey = u64(b, first(nk, 1));
+          const dt = u64(b, first(n, 7)); if (dt && dt !== '0') node.deathTrait = dt;
+          const ti = sub(b, first(n, 10)); if (ti) node.title = [u64(b, first(ti, 1)), u64(b, first(ti, 3))];
+        } catch (e) { /* optional */ }
         if (!node.id) continue;
         for (const ee of all(n, 4)) { const e = sub(b, ee); node.edges.push({ to: u64(b, first(e, 2)), t: num(b, first(e, 3)) || 0 }); }
         ftree.push(node);
@@ -1054,6 +1060,8 @@ const S4G = (() => {
     return { towns, households, lots };
   }
 
+  // text of premade ancestors (game-names.js an: key -> [zh, en])
+  const ancText = (k) => { const a = window.S4N && S4N.an && S4N.an[k]; return a ? X(a[0] || a[1], a[1] || a[0]) : ''; };
   function build(sims, graph, log, ftree = []) {
     const people = new Map(sims);
     const placeholder = (id, extra = {}) => {
@@ -1152,8 +1160,12 @@ const S4G = (() => {
     const ensure = (id, sexHint) => {
       const p = placeholder(id);
       if (!p.inSave) {
-        const g = graphNameBySim.get(id) || ftNode.get(id);
+        const g = graphNameBySim.get(id) || ftNode.get(id), fn = ftNode.get(id);
         if (g && !p.first && g.first) { p.first = g.first; p.last = g.last; p.removed = true; }
+        if (fn && fn.nameKey && ancText(fn.nameKey)) {
+          Object.assign(p, { ancestor: true, fullKey: fn.nameKey, title: fn.title || null, deathTrait: fn.deathTrait || null, dead: p.dead || !!fn.deathTrait });
+          if (!p.first) { const t = ancText(fn.nameKey).split(/[•·]| (?=\S+$)/); p.first = t[0]; p.last = t.slice(1).join(' '); }
+        }
         if (g && g.sex && g.sex !== 'U' && p.sex === 'U') p.sex = g.sex;
         if (p.sex === 'U' && sexHint) p.sex = sexHint;
       }
@@ -1341,6 +1353,7 @@ const S4A = (() => {
       if (!r.saves.includes(guid)) r.saves.push(guid);
       if (p.sex && p.sex !== 'U') r.sex = p.sex;
       if (p.first && !r.first) { r.first = p.first; r.last = p.last; if (!p.inSave) stats.restoredNames++; }
+      if (p.ancestor) Object.assign(r, { fullKey: p.fullKey, title: p.title, deathTrait: p.deathTrait, dead: true });
       if (!p.inSave) { if (r.lastSeen == null) r.culled = true; continue; }
       // newer snapshot wins for changing facts
       const newer = r.lastSeen == null || now >= r.lastSeen;
@@ -1469,6 +1482,7 @@ const S4A = (() => {
         removed: !cur && !!r.first, species: r.species || 1, household: (cur && cur.household) || r.household || '',
         householdId: cur ? cur.householdId : null, fiance: cur && cur.fiance ? A.idIndex[cur.fiance] || null : null, rec: r,
         lifeNote: lifeNote(r), kinds: (cur && cur.kinds) || r.kinds || [],
+        ancestor: !!r.fullKey, fullKey: r.fullKey || null, title: r.title || null, deathTrait: r.deathTrait || null,
       }));
       if (r.parents && (r.parents.M || r.parents.F)) parents.set(k, { M: r.parents.M, F: r.parents.F });
       for (const s of r.spouses || []) spouses.add(k < s ? k + '|' + s : s + '|' + k);
@@ -1562,7 +1576,16 @@ const S4A = (() => {
   const $ = (id) => document.getElementById(id);
   let model = null, fileName = '', rootId = null, doneMsg = null;
   const status = (msg, err) => { $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); };
-  const nameOf = (p) => p ? ((p.first || '') + ' ' + (p.last || '')).trim() || jobOnlyName(p) || (p.inSave ? (p.household ? X('(' + p.household + '家，名字未存档)', '(' + p.household + ' household, name not saved)') : X('(名字未存档)', '(name not saved)')) : X('未知', 'Unknown')) : '';
+  const ancName = (p) => { const a = p && p.fullKey && window.S4N && S4N.an && S4N.an[p.fullKey]; return a ? X(a[0] || a[1], a[1] || a[0]).replace(/[•·]/g, ' ') : ''; };
+  // title, home region and death of a premade ancestor
+  const ancInfo = (p) => {
+    if (!p || !p.ancestor) return '';
+    const A = (window.S4N && S4N.an) || {}, T = (k) => A[k] ? X(A[k][0] || A[k][1], A[k][1] || A[k][0]) : '';
+    const tl = p.title ? [T(p.title[0]), T(p.title[1])].filter(Boolean).join(' / ') : '';
+    const dn = p.deathTrait && window.S4N && S4N.r[p.deathTrait] ? X(S4N.r[p.deathTrait][0], S4N.r[p.deathTrait][1]) : '';
+    return [X('游戏预设的祖先', 'Premade ancestor'), tl, dn].filter(Boolean).join(' · ');
+  };
+  const nameOf = (p) => p ? ancName(p) || ((p.first || '') + ' ' + (p.last || '')).trim() || jobOnlyName(p) || (p.inSave ? (p.household ? X('(' + p.household + '家，名字未存档)', '(' + p.household + ' household, name not saved)') : X('(名字未存档)', '(name not saved)')) : X('未知', 'Unknown')) : '';
   const KIND = { human: '人类', alien: '外星人', vampire: '吸血鬼', mermaid: '人鱼', witch: '法师', werewolf: '狼人', fairy: '仙子', ghost: '鬼魂', servo: '机器人', plant: '植物人', reaper: '死神', skeleton: '骷髅', scarecrow: '稻草人' };
   const kindText = (p) => (p.kinds || []).map(k => tr(KIND[k])).join(X('、', ', '));
   window.kindText = kindText; // the GEDCOM writer in S4G uses it
@@ -1911,7 +1934,7 @@ const S4A = (() => {
       const sexCol = p.sex === 'M' ? '#2f6fe0' : p.sex === 'F' ? '#e0559a' : col('--muted');
       const fill = c.focus ? col('--soft') : col('--card');
       const stroke = c.focus ? col('--accent') : (isF || heirG) ? '#d4a20f' : col('--line');
-      const sub = [g && !isF ? genLabel(g) : '', tr(p.age), kindText(p), p.archived ? X('已清除', 'Removed') : !p.inSave ? X('未知', 'Unknown') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
+      const sub = [g && !isF ? genLabel(g) : '', tr(p.age), kindText(p), p.ancestor ? X('祖先', 'Ancestor') : p.archived ? X('已清除', 'Removed') : !p.inSave ? X('未知', 'Unknown') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
       const op = p.dead || !p.inSave ? 0.75 : 1;
       const ph = photoOf(p), tx = ph ? 54 : 14, nmax = ph ? 13 : 19, smax = ph ? 15 : 23;
       if (ph) clipN++;
@@ -2184,7 +2207,7 @@ const S4A = (() => {
     const box = $('treeInfo'); if (!box) return;
     const p = focusId && model.people.get(focusId), s = p && simInfo.get(focusId);
     if (!p) { box.innerHTML = ''; return; }
-    if (!s) { box.innerHTML = `<b>${esc(nameOf(p))}</b> <span class="chip grey">${p.rec && p.rec.lastSeen != null ? X('已被游戏清除', 'Removed by the game') : X('游戏没有留下这个人的资料', 'The game kept no details for this Sim')}</span><span class="acts"><button class="btn-s" data-card="${p.id}">${X('资料卡', 'Profile')}</button>${legacyButtons(p)}</span>`; return; }
+    if (!s) { box.innerHTML = `<b>${esc(nameOf(p))}</b> <span class="chip grey">${p.ancestor ? esc(ancInfo(p)) : p.rec && p.rec.lastSeen != null ? X('已被游戏清除', 'Removed by the game') : X('游戏没有留下这个人的资料', 'The game kept no details for this Sim')}</span><span class="acts"><button class="btn-s" data-card="${p.id}">${X('资料卡', 'Profile')}</button>${legacyButtons(p)}</span>`; return; }
     const pr = model.parents.get(p.id) || {};
     const both = [pr.F, pr.M].filter(Boolean);
     const item = (k, v) => v ? `<span><span class="k">${k}</span>${v}</span>` : '';
@@ -2539,7 +2562,7 @@ const S4A = (() => {
     cardId = id;
     const r = p.rec || null, g = genOf.get(id), hg = heirGen(id), isF = LG().founder === id;
     const s = simInfo.get(id);
-    const sub = [sexLabel[p.sex], tr(p.age), kindText(p), p.archived ? X('已被游戏清除', 'Removed by the game') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
+    const sub = [sexLabel[p.sex], tr(p.age), kindText(p), p.ancestor ? ancInfo(p) : p.archived ? X('已被游戏清除', 'Removed by the game') : p.dead ? tr('已去世') : ''].filter(Boolean).join(' · ');
     const hhN = s && s.hh ? (s.hh.name || '') : p.household;
     const where = [hhN ? X('家庭：', 'Household: ') + hhN : '', s && s.lot ? X('住址：', 'Home: ') + trName(s.lot.name) + (townName(s.lot.town) ? X('（' + townName(s.lot.town) + '）', ' (' + townName(s.lot.town) + ')') : '') : ''].filter(Boolean).join(X('　', ' · '));
     $('pcHead').innerHTML = avatarHTML(p, isF || hg ? 'main' : '')
