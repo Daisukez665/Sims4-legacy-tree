@@ -242,7 +242,7 @@ function track(name, title) {
     </div>
     <div class="status" id="status"></div>
     <div id="linkBox" class="linkbox hidden">
-      <h2>这是一个新存档，下面这些小人可能和档案里的是同一个人</h2>
+      <h2>这是一个新存档，下面这些模拟市民可能和档案里的是同一个人</h2>
       <p class="hint">比如通过资料库搬进新存档的家族成员。勾选的会合并成同一个人，没勾选的会当作新的人。你玩过的家庭已经预先勾选。</p>
       <div class="row" style="margin:6px 0"><button class="ghost" id="lkAll">全选</button><button class="ghost" id="lkNone">全不选</button><span class="count" id="lkCount"></span></div>
       <div class="tablewrap" style="max-height:300px"><table><thead><tr><th></th><th>名字</th><th>新存档年龄段</th><th>档案里年龄段</th></tr></thead><tbody id="lkBody"></tbody></table></div>
@@ -252,7 +252,7 @@ function track(name, title) {
 
   <section class="card" id="archCard">
     <h2>家族档案</h2>
-    <p class="hint">每次读取存档，小人和亲属关系都会存进档案。去世的、被游戏清除的人都会一直留着。可以一次选多个旧备份，把以前的人补进来。</p>
+    <p class="hint">每次读取存档，模拟市民和亲属关系都会存进档案。去世的、被游戏清除的人都会一直留着。可以一次选多个旧备份，把以前的人补进来。</p>
     <div id="archInfo" class="count"></div>
     <div class="row">
       <button class="ghost" id="archExport">导出档案</button>
@@ -275,7 +275,7 @@ function track(name, title) {
       <button id="goBack" disabled>← 上一步</button>
       <button data-tab="legacy">传承家族</button>
       <button data-tab="tree" class="on">族谱</button>
-      <button data-tab="sims">小人</button>
+      <button data-tab="sims">模拟市民</button>
       <button data-tab="hh" data-en="Households">家庭</button>
       <button data-tab="export">导出 GEDCOM</button>
     </nav>
@@ -300,7 +300,7 @@ function track(name, title) {
     <div class="card" id="treeCard">
       <h2>族谱查看</h2>
       <div class="treebar">
-        <div class="tsearch"><input type="search" id="tsearch" placeholder="搜索小人，以他为中心查看" style="width:100%"><div class="pick" id="tpick"></div></div>
+        <div class="tsearch"><input type="search" id="tsearch" placeholder="搜索模拟市民，以他为中心查看" style="width:100%"><div class="pick" id="tpick"></div></div>
         <label>祖先 <select id="upGen"><option>1</option><option>2</option><option selected>3</option><option>4</option></select> 代</label>
         <label>子孙 <select id="downGen"><option>1</option><option selected>2</option><option>3</option><option>4</option></select> 代</label>
         <button class="ghost" id="zin">放大</button><button class="ghost" id="zout">缩小</button><button class="ghost" id="zfit">居中</button>
@@ -308,7 +308,7 @@ function track(name, title) {
       <div class="treewrap" id="treewrap"></div>
       <div id="treeInfo" class="treeinfo"></div>
       <div id="treeEdit" class="treeedit"></div>
-      <div class="legend">点击任意小人切换中心，再点一次打开资料卡。可拖动画面浏览。实线是配偶，虚线是未婚伴侣，点线是前配偶。<i style="background:#2f6fe0"></i>男<i style="background:#e0559a"></i>女<i style="background:var(--dead)"></i>已去世<i style="border:1px dashed var(--muted)"></i>已被游戏清除</div>
+      <div class="legend">点击任意模拟市民切换中心，再点一次打开资料卡。可拖动画面浏览。实线是配偶，虚线是未婚伴侣，点线是前配偶。<i style="background:#2f6fe0"></i>男<i style="background:#e0559a"></i>女<i style="background:var(--dead)"></i>已去世<i style="border:1px dashed var(--muted)"></i>已被游戏清除</div>
     </div>
 
     </div>
@@ -317,7 +317,7 @@ function track(name, title) {
       <div class="card" id="matchCard">
         <h2>配对助手</h2>
         <div class="filters">
-          <div class="tsearch"><input type="search" id="mSearch" placeholder="搜索要配对的小人" style="width:100%"><div class="pick" id="mPick"></div></div>
+          <div class="tsearch"><input type="search" id="mSearch" placeholder="搜索要配对的模拟市民" style="width:100%"><div class="pick" id="mPick"></div></div>
         </div>
         <div id="mChosen" class="count"></div>
         <div class="filters" id="mOpts">
@@ -335,7 +335,7 @@ function track(name, title) {
       </div>
 
       <div class="card">
-        <h2>全部小人</h2>
+        <h2>全部模拟市民</h2>
         <div class="filters">
           <select id="sKind"><option value="">全部种族</option><option value="human">人类</option><option value="any">所有特殊种族</option><option value="alien">外星人</option><option value="vampire">吸血鬼</option><option value="mermaid">人鱼</option><option value="witch">法师</option><option value="werewolf">狼人</option><option value="fairy">仙子</option><option value="ghost">鬼魂</option><option value="servo">机器人</option><option value="plant">植物人</option><option value="reaper">死神</option><option value="skeleton">骷髅</option><option value="scarecrow">稻草人</option></select>
           <select id="sAge"><option value="">全部年龄段</option></select>
@@ -402,19 +402,19 @@ function track(name, title) {
     <div class="card opts">
       <h2>导出范围</h2>
       <label><input type="radio" name="scope" value="related" checked>
-        <span>所有有亲属或婚姻关系的小人<br><span class="hint">没有任何父母、子女、配偶记录的独立小人不导出</span></span></label>
+        <span>所有有亲属或婚姻关系的模拟市民<br><span class="hint">没有任何父母、子女、配偶记录的独立模拟市民不导出</span></span></label>
       <label><input type="radio" name="scope" value="all">
-        <span>存档里的全部小人</span></label>
+        <span>存档里的全部模拟市民</span></label>
       <label><input type="radio" name="scope" value="family">
-        <span>只导出某个小人所在的家族<br><span class="hint">包括所有通过血缘或婚姻能连到这个小人的人</span></span></label>
+        <span>只导出某个模拟市民所在的家族<br><span class="hint">包括所有通过血缘或婚姻能连到这个模拟市民的人</span></span></label>
       <div id="familyBox" class="hidden">
-        <input type="search" id="search" placeholder="输入名字搜索小人">
+        <input type="search" id="search" placeholder="输入名字搜索模拟市民">
         <div class="pick" id="pick"></div>
         <div class="chosen" id="chosen"></div>
       </div>
       <h2 style="margin-top:18px">其他选项</h2>
       <label><input type="checkbox" id="optRemoved" checked>
-        <span>包括已被游戏清除的祖先<br><span class="hint">游戏会删掉一些去世很久的小人。游戏只保留了他们的性别和亲属关系，没有保留名字，所以显示为“未知”</span></span></label>
+        <span>包括已被游戏清除的祖先<br><span class="hint">游戏会删掉一些去世很久的模拟市民。游戏只保留了他们的性别和亲属关系，没有保留名字，所以显示为“未知”</span></span></label>
       <label><input type="checkbox" id="optPets">
         <span>包括宠物</span></label>
       <div class="row" style="margin-top:16px">
@@ -453,25 +453,25 @@ const EN = {
  "文件名形如": "File names look like",
   "文件只在你的浏览器里读取，不会上传。": "The file is read in your browser only. It is never uploaded.",
  "族谱": "Family Tree",
- "小人": "Sims",
+ "模拟市民": "Sims",
  "城镇与用地": "Towns and Lots",
  "家庭": "Household",
  "导出 GEDCOM": "Export GEDCOM",
  "族谱查看": "Family Tree",
- "搜索小人，以他为中心查看": "Search for a Sim",
+ "搜索模拟市民，以他为中心查看": "Search for a Sim",
  "祖先": "Ancestors",
  "代": "gen.",
  "子孙": "Descendants",
  "放大": "Zoom in",
  "缩小": "Zoom out",
  "居中": "Centre",
- "点击任意小人切换中心，再点一次打开资料卡。可拖动画面浏览。实线是配偶，虚线是未婚伴侣，点线是前配偶。": "Click a Sim to centre the tree on them, and click again to open their profile. Drag to move around. Solid line: spouse. Dashed line: unmarried partner. Dotted line: former spouse.",
+ "点击任意模拟市民切换中心，再点一次打开资料卡。可拖动画面浏览。实线是配偶，虚线是未婚伴侣，点线是前配偶。": "Click a Sim to centre the tree on them, and click again to open their profile. Drag to move around. Solid line: spouse. Dashed line: unmarried partner. Dotted line: former spouse.",
  "男": "Male",
  "女": "Female",
  "已去世": "Deceased",
  "已被游戏清除": "Removed by the game",
  "配对助手": "Matchmaker",
- "搜索要配对的小人": "Search for a Sim to find matches for",
+ "搜索要配对的模拟市民": "Search for a Sim to find matches for",
  "同一年龄段": "Same life stage",
  "相邻年龄段": "Same or adjacent life stage",
  "不限年龄段": "Any life stage",
@@ -493,7 +493,7 @@ const EN = {
  "感情经历": "Romantic history",
  "同住": "Lives with",
  "住址": "Home",
- "全部小人": "All Sims",
+ "全部模拟市民": "All Sims",
  "全部年龄段": "All life stages",
  "全部性别": "All sexes",
  "在世": "Living",
@@ -558,15 +558,15 @@ const EN = {
  "成员": "Members",
  "存款": "Funds",
  "导出范围": "What to export",
- "所有有亲属或婚姻关系的小人": "All Sims with a family or marriage link",
- "没有任何父母、子女、配偶记录的独立小人不导出": "Sims with no parents, children or spouse on record are left out",
- "存档里的全部小人": "Every Sim in the save",
- "只导出某个小人所在的家族": "Only the family of one Sim",
- "包括所有通过血缘或婚姻能连到这个小人的人": "Everyone linked to this Sim by blood or marriage",
- "输入名字搜索小人": "Type a name to search",
+ "所有有亲属或婚姻关系的模拟市民": "All Sims with a family or marriage link",
+ "没有任何父母、子女、配偶记录的独立模拟市民不导出": "Sims with no parents, children or spouse on record are left out",
+ "存档里的全部模拟市民": "Every Sim in the save",
+ "只导出某个模拟市民所在的家族": "Only the family of one Sim",
+ "包括所有通过血缘或婚姻能连到这个模拟市民的人": "Everyone linked to this Sim by blood or marriage",
+ "输入名字搜索模拟市民": "Type a name to search",
  "其他选项": "Other options",
  "包括已被游戏清除的祖先": "Include ancestors removed by the game",
- "游戏会删掉一些去世很久的小人。游戏只保留了他们的性别和亲属关系，没有保留名字，所以显示为“未知”": "The game deletes some long dead Sims. It keeps their sex and family links but not their names, so they appear as “Unknown”",
+ "游戏会删掉一些去世很久的模拟市民。游戏只保留了他们的性别和亲属关系，没有保留名字，所以显示为“未知”": "The game deletes some long dead Sims. It keeps their sex and family links but not their names, so they appear as “Unknown”",
  "下载 .ged 文件": "Download .ged file",
  "预览": "Preview",
  "状态": "Status",
@@ -576,7 +576,7 @@ const EN = {
  "（文件 → 打开）。英文界面是 File → Open。": ". In the German version it is Datei → Öffnen.",
  "文件类型选 GEDCOM（*.ged），选中下载的文件。": "Choose GEDCOM (*.ged) as the file type, then pick the file you downloaded.",
  "如果中文名字显示成乱码，在导入设置里把字符集选为 UTF-8。": "If names look garbled, set the character set to UTF-8 in the import settings.",
- "小人的年龄段、所属家庭和 Sim ID 会写在每个人的备注里。游戏不记录出生和死亡日期，所以去世的小人只标记为“已去世”。": "Each Sim’s life stage, household and Sim ID go into their notes. The game does not record birth or death dates, so deceased Sims are only marked as deceased.",
+ "模拟市民的年龄段、所属家庭和 Sim ID 会写在每个人的备注里。游戏不记录出生和死亡日期，所以去世的模拟市民只标记为“已去世”。": "Each Sim’s life stage, household and Sim ID go into their notes. The game does not record birth or death dates, so deceased Sims are only marked as deceased.",
  "存档只在你的浏览器里读取，不会上传。本站只统计匿名访问量和点击次数。与 EA 和 Maxis 无关。": "Your save is read in your browser only and is never uploaded. This site only counts anonymous visits and clicks. Not affiliated with EA or Maxis.",
  "种族": "Type",
  "全部种族": "All types of Sims",
@@ -651,9 +651,9 @@ Object.assign(EN, {
   "名字": "Name",
   "新存档年龄段": "Life stage in new save",
   "档案里年龄段": "Life stage in archive",
-  "这是一个新存档，下面这些小人可能和档案里的是同一个人": "This is a new save. These Sims may be the same people as some in the archive",
+  "这是一个新存档，下面这些模拟市民可能和档案里的是同一个人": "This is a new save. These Sims may be the same people as some in the archive",
   "比如通过资料库搬进新存档的家族成员。勾选的会合并成同一个人，没勾选的会当作新的人。你玩过的家庭已经预先勾选。": "For example, family members you moved in from the Gallery library. Ticked Sims are merged with the archived person. Unticked Sims are kept as new people. Sims from played households are ticked already.",
-  "每次读取存档，小人和亲属关系都会存进档案。去世的、被游戏清除的人都会一直留着。可以一次选多个旧备份，把以前的人补进来。": "Each time you read a save, its Sims and family links go into the archive. Dead Sims and Sims removed by the game stay in it. You can pick several old backups at once to add earlier Sims.",
+  "每次读取存档，模拟市民和亲属关系都会存进档案。去世的、被游戏清除的人都会一直留着。可以一次选多个旧备份，把以前的人补进来。": "Each time you read a save, its Sims and family links go into the archive. Dead Sims and Sims removed by the game stay in it. You can pick several old backups at once to add earlier Sims.",
   "游戏只记录每个存档自己的天数。新存档会接在档案最后一天之后。顺序不对的话，可以改“起始天”。": "The game counts days separately in each save. A new save continues after the last day in the archive. Change “Starts on day” if the order is wrong.",
   "点击选择或拖入存档文件（.save，可多选）": "Click to choose or drop save files (.save, several allowed)",
 });
@@ -834,7 +834,7 @@ const S4G = (() => {
       if (!data) continue;
       try { const top = parse(data); if (all(top, 6).length) return { data, top, entries, get }; } catch (e) { /* try next */ }
     }
-    throw new Error(X('在存档里没有找到小人数据', 'No Sim data found in this save'));
+    throw new Error(X('在存档里没有找到模拟市民数据', 'No Sim data found in this save'));
   }
 
   // relationship bits that tell the romantic status of a pair
@@ -843,7 +843,7 @@ const S4G = (() => {
   const GENDER = { 4096: 'M', 8192: 'F' };
   const AGE = { 1: '新生儿', 128: '婴儿', 2: '幼儿', 4: '儿童', 8: '青少年', 16: '青年', 32: '成年', 64: '老年' };
 
-  // 种族：前六种在 occult 字段里，各占一位。其余的看小人身上的隐藏特征编号。
+  // 种族：前六种在 occult 字段里，各占一位。其余的看模拟市民身上的隐藏特征编号。
   const OCCULT = [[2, 'alien'], [4, 'vampire'], [8, 'mermaid'], [16, 'witch'], [32, 'werewolf'], [64, 'fairy']];
   const KIND_TRAIT = { 218444: 'servo', 162668: 'plant', 164296: 'plant', 16851: 'reaper', 175972: 'skeleton', 177810: 'skeleton', 178437: 'skeleton', 187088: 'scarecrow', 381402: 'ghost' };
   // 各种死因的鬼魂（不算降灵会、冥河之类临时变的）
@@ -863,7 +863,7 @@ const S4G = (() => {
   async function load(fileBytes, log = () => {}) {
     log(X('正在读取存档结构…', 'Reading save structure…'));
     const { data: b, top, entries, get } = await extractSaveData(fileBytes);
-    log(X('正在解析小人…', 'Reading Sims…'));
+    log(X('正在解析模拟市民…', 'Reading Sims…'));
     const sims = new Map();     // id -> sim
     const households = new Map();
     for (const he of all(top, 5)) {
@@ -1614,7 +1614,7 @@ const S4A = (() => {
   $('status').addEventListener('click', (e) => {
     const tg = e.target.closest('[data-stog]');
     if (tg) { const l = $('status').querySelector('.stlist'); l.hidden = !l.hidden; tg.textContent = tg.textContent.replace(l.hidden ? '▾' : '▸', l.hidden ? '▸' : '▾'); return; }
-    const f = e.target.closest('[data-focus]'); if (f && model && model.people.has(f.dataset.focus)) { showTab('tree'); setFocus(f.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    const f = e.target.closest('[data-focus]'); if (f && model && model.people.has(f.dataset.focus)) showInTree(f.dataset.focus);
   });
   const ancName = (p) => { const a = p && p.fullKey && window.S4N && S4N.an && S4N.an[p.fullKey]; return a ? X(a[0] || a[1], a[1] || a[0]).replace(/[•·]/g, ' ') : ''; };
   // title, home region and death of a premade ancestor
@@ -1739,7 +1739,7 @@ const S4A = (() => {
       $('lkAll').onclick = () => { box.querySelectorAll('#lkBody input').forEach(x => x.checked = true); count(); };
       $('lkNone').onclick = () => { box.querySelectorAll('#lkBody input').forEach(x => x.checked = false); count(); };
       box.classList.remove('hidden');
-      status(X('请确认要合并的小人', 'Please choose which Sims to merge'));
+      status(X('请确认要合并的模拟市民', 'Please choose which Sims to merge'));
       box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       $('lkOk').onclick = () => {
         const links = {};
@@ -1754,7 +1754,7 @@ const S4A = (() => {
     const P = [...model.people.values()];
     const inSave = P.filter(p => p.inSave);
     const items = [
-      [inSave.length, X('存档中的小人', 'Sims in save')],
+      [inSave.length, X('存档中的模拟市民', 'Sims in save')],
       [model.parents.size, X('有父母记录', 'have parents on record')],
       [model.spouses.size, X('对配偶', 'married couples')],
       [P.filter(p => p.dead && (p.inSave || p.archived)).length, X('已去世', 'deceased')],
@@ -1796,7 +1796,7 @@ const S4A = (() => {
     for (const [c, p] of model.parents) if (keep.has(c)) fams.add([p.M, p.F].filter(x => keep.has(x)).sort().join('|'));
     for (const k of [...model.spouses, ...(model.exSpouses || [])]) { const [a, c] = k.split('|'); if (keep.has(a) && keep.has(c)) fams.add([a, c].sort().join('|')); }
     fams.delete('');
-    $('summary').textContent = keep.size ? X(`将导出 ${keep.size} 人，${fams.size} 个家庭`, `Will export ${num(keep.size, 'Sim', 'Sims')} in ${num(fams.size, 'family', 'families')}`) : (opts().scope === 'family' ? X('请先搜索并选择一个小人', 'Search for a Sim and choose one first') : X('没有可导出的小人', 'No Sims to export'));
+    $('summary').textContent = keep.size ? X(`将导出 ${keep.size} 人，${fams.size} 个家庭`, `Will export ${num(keep.size, 'Sim', 'Sims')} in ${num(fams.size, 'family', 'families')}`) : (opts().scope === 'family' ? X('请先搜索并选择一个模拟市民', 'Search for a Sim and choose one first') : X('没有可导出的模拟市民', 'No Sims to export'));
     $('dl').disabled = !keep.size;
   }
 
@@ -1860,7 +1860,7 @@ const S4A = (() => {
 
   function renderTree() {
     const wrap = $('treewrap');
-    if (!model || !focusId || !visible(focusId)) { wrap.innerHTML = '<div style="padding:20px;color:var(--muted)">' + X('没有可显示的小人', 'No Sims to show') + '</div>'; return; }
+    if (!model || !focusId || !visible(focusId)) { wrap.innerHTML = '<div style="padding:20px;color:var(--muted)">' + X('没有可显示的模拟市民', 'No Sims to show') + '</div>'; return; }
     const ancDepth = (id, g) => { if (g > +$('upGen').value) return g - 1; const pr = parentsOf(id); if (!pr.F && !pr.M) return g - 1; return Math.max(pr.F ? ancDepth(pr.F, g + 1) : g, pr.M ? ancDepth(pr.M, g + 1) : g); };
     const UP = ancDepth(focusId, 1), DOWN = +$('downGen').value;
     const cards = [], lines = [];
@@ -2000,6 +2000,13 @@ const S4A = (() => {
   }
 
   function setFocus(id) { focusId = id; renderTree(); }
+  // from a link elsewhere: turn on the tree option that would hide this Sim (pets, removed Sims)
+  function showInTree(id) {
+    const p = model && model.people.get(id); if (!p) return;
+    if (p.species && p.species !== 1 && !$('optPets').checked) { $('optPets').checked = true; $('optPets').dispatchEvent(new Event('change', { bubbles: true })); }
+    if (!p.inSave && !$('optRemoved').checked) { $('optRemoved').checked = true; $('optRemoved').dispatchEvent(new Event('change', { bubbles: true })); }
+    showTab('tree'); setFocus(id); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
   // 系统切换浅色或深色时，族谱图跟着重画
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (model && focusId) renderTree(); });
   $('treewrap').addEventListener('click', (e) => {
@@ -2184,7 +2191,7 @@ const S4A = (() => {
     const w = W();
     $('sTown').innerHTML = '<option value="">' + tr('全部城镇') + '</option><option value="none">' + tr('没有住处') + '</option>' +
       (w ? [...w.towns.values()].filter(t => t.lots.some(l => l.household)).map(t => `<option value="${t.id}">${esc(trName(t.name))}</option>`).join('') : '');
-    matchId = null; simOnly = null; $('mChosen').textContent = X('先搜索选择一个小人。', 'Search for a Sim first.'); $('mBody').innerHTML = ''; $('mCount').textContent = '';
+    matchId = null; simOnly = null; $('mChosen').textContent = X('先搜索选择一个模拟市民。', 'Search for a Sim first.'); $('mBody').innerHTML = ''; $('mCount').textContent = '';
     renderSims();
   }
 
@@ -2223,7 +2230,7 @@ const S4A = (() => {
       hh: (a, b) => ((simInfo.get(a.id).hh || {}).name || '~').localeCompare((simInfo.get(b.id).hh || {}).name || '~') || nm(a).localeCompare(nm(b)),
     }[sort]);
     if (simOnly) {
-      $('sCount').innerHTML = `${X('只显示', 'Showing only')} <b>${esc(nameOf(model.people.get(simOnly)))}</b> <button class="ghost" id="sAll">${X('显示全部小人', 'Show all Sims')}</button>`;
+      $('sCount').innerHTML = `${X('只显示', 'Showing only')} <b>${esc(nameOf(model.people.get(simOnly)))}</b> <button class="ghost" id="sAll">${X('显示全部模拟市民', 'Show all Sims')}</button>`;
       $('sAll').onclick = () => { simOnly = null; renderSims(); };
     } else $('sCount').textContent = X(`共 ${L.length} 人`, num(L.length, 'Sim', 'Sims')) + (L.length > 800 ? X('，只显示前 800 人，请用筛选缩小范围', '. Only the first 800 are shown. Use the filters to narrow the list.') : '');
     $('sBody').innerHTML = L.slice(0, 800).map(p => {
@@ -2263,7 +2270,7 @@ const S4A = (() => {
       + item(X('兄弟姐妹', 'Siblings'), s.sib.length ? s.sib.length + X(' 人', '') : '')
       + item(X('子女', 'Children'), s.kids.length ? s.kids.length + X(' 人', '') : '')
       + item(X('代数', 'Generation'), genOf.get(p.id) ? genLabel(genOf.get(p.id)) + (heirGen(p.id) ? X('，继承人', ', heir') : '') : '')
-      + `<span class="acts"><button class="btn-s" data-card="${p.id}">${X('资料卡', 'Profile')}</button>${legacyButtons(p)}<button class="ghost" data-showsim="${p.id}">${X('在小人列表中查看', 'Show in Sims list')}</button>${adult ? `<button class="btn-s" data-match="${p.id}">${X('配对', 'Find match')}</button>` : ''}</span>`;
+      + `<span class="acts"><button class="btn-s" data-card="${p.id}">${X('资料卡', 'Profile')}</button>${legacyButtons(p)}<button class="ghost" data-showsim="${p.id}">${X('在模拟市民列表中查看', 'Show in Sims list')}</button>${adult ? `<button class="btn-s" data-match="${p.id}">${X('配对', 'Find match')}</button>` : ''}</span>`;
   }
   function showSimInList(id) {
     simOnly = id; showTab('sims'); renderSims();
@@ -2300,7 +2307,7 @@ const S4A = (() => {
     matchId = id;
     const p = model.people.get(id), s = simInfo.get(id);
     $('mChosen').innerHTML = X('为 ', 'Matches for ') + `<b class="namelink" data-focus="${id}">${esc(nameOf(p))}</b>` + X('（', ' (') + [sexLabel[p.sex] || '', esc(tr(p.age)), kindText(p), marText(id)].filter(Boolean).join(LIST()) + X('）配对', ')');
-    if (s.mar === 'married' || s.mar === 'engaged') $('mChosen').innerHTML += ' <span class="chip grey">' + X('注意：这个小人已经有配偶或未婚夫妻', 'Note: this Sim is already married or engaged') + '</span>';
+    if (s.mar === 'married' || s.mar === 'engaged') $('mChosen').innerHTML += ' <span class="chip grey">' + X('注意：这个模拟市民已经有配偶或未婚夫妻', 'Note: this Sim is already married or engaged') + '</span>';
     renderMatch();
   }
   function renderMatch() {
@@ -2366,7 +2373,7 @@ const S4A = (() => {
     const h = e.target.closest('[data-hh]');
     if (h) { hhOnly = h.dataset.hh; renderHH(); showTab('hh'); return; }
     const f = e.target.closest('[data-focus]');
-    if (f) { showTab('tree'); setFocus(f.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (f) showInTree(f.dataset.focus);
   });
 
   // minimal stored zip (used where only .zip downloads are allowed)
@@ -2405,7 +2412,7 @@ const S4A = (() => {
     const tg = e.target.closest('[data-addtog]');
     if (tg) { const row = tg.closest('tr').nextElementSibling; row.hidden = !row.hidden; tg.textContent = tg.textContent.replace(row.hidden ? '▾' : '▸', row.hidden ? '▸' : '▾'); return; }
     const s = e.target.closest('[data-focus]'); if (!s || !model || !model.people.has(s.dataset.focus)) return;
-    showTab('tree'); setFocus(s.dataset.focus); $('treeCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showInTree(s.dataset.focus);
   });
   function rebuild() { if (!model) return; model = S4A.toModel(archive, raw); showStats(); refresh(); indexModel(); computeGens(); initWorld(); initSims(); renderTree(); renderLegacy(); }
   $('archSavesBody').addEventListener('change', async (e) => {
@@ -2658,7 +2665,7 @@ const S4A = (() => {
       for (const t of pastCareers(r, p.sex, p.age)) jobs.push(`<span class="tag">${esc(t)}<small>${X('曾任', 'past')}</small></span>`);
       const asp = aspText(r); if (asp) jobs.push(`<span class="tag">${esc(X('抱负：', 'Aspiration: ') + asp)}</span>`);
       if (jobs.length) body.push(`<h4>${X('职业与抱负', 'Career and aspiration')}</h4><div class="tags">${jobs.join('')}</div>`);
-      const ori = ['新生儿', '婴儿', '幼儿', '儿童'].includes(p.age) ? '' : orientText(r.traits);
+      const ori = orientText(r.traits);
       if (ori) body.push(`<h4>${X('性取向', 'Sexual orientation')}</h4><div class="tl">${esc(ori)}</div>`);
       const groups = traitGroups(r, p.sex, p.age);
       const main = groups.filter(x => x[2] === 0), mid = groups.filter(x => [1, 2, 3, 5].includes(x[2])), rest = groups.filter(x => ![0, 1, 2, 3, 5].includes(x[2]));
@@ -2698,7 +2705,7 @@ const S4A = (() => {
       body.push(`<h4>${X('说明', 'Notes')}</h4><textarea id="pcNote" placeholder="${esc(X('写下 ' + nameOf(p) + ' 的故事，比如继承情况、封号、重要事件…', 'Write about ' + nameOf(p) + ', such as heir status, titles or key events…'))}">${esc(r.note || '')}</textarea>`
         + `<div class="days">${X('手动出生天', 'Birth day')} <input type="number" id="pcBirth" value="${r.manualBirth ?? ''}"> ${X('去世天', 'Death day')} <input type="number" id="pcDeath" value="${r.manualDeath ?? ''}"></div>`);
     }
-    body.push(`<div class="foot"><button class="btn-s" data-pc="tree">${X('在族谱中查看', 'Show in family tree')}</button>${s ? `<button class="ghost" data-pc="list">${X('在小人列表中查看', 'Show in Sims list')}</button>` : ''}</div>`);
+    body.push(`<div class="foot"><button class="btn-s" data-pc="tree">${X('在族谱中查看', 'Show in family tree')}</button>${s ? `<button class="ghost" data-pc="list">${X('在模拟市民列表中查看', 'Show in Sims list')}</button>` : ''}</div>`);
     $('pcBody').innerHTML = body.join('');
     if (r) {
       let t = null;
@@ -2960,7 +2967,7 @@ const S4A = (() => {
     const show = (on) => { $('lgActs').style.display = on ? '' : 'none'; };
     if (!model) { $('lgEmpty').textContent = X('先读取存档。', 'Read a save first.'); $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return; }
     if (!LG().founder || !model.people.has(LG().founder)) {
-      $('lgEmpty').textContent = X('还没有设始祖。在“族谱”里点第一代的小人，再点下面信息栏里的“设为始祖”。', 'No founder yet. In the Family Tree tab, click the first Sim of your legacy, then click “Set as founder” in the bar below the tree.');
+      $('lgEmpty').textContent = X('还没有设始祖。在“族谱”里点第一代的模拟市民，再点下面信息栏里的“设为始祖”。', 'No founder yet. In the Family Tree tab, click the first Sim of your legacy, then click “Set as founder” in the bar below the tree.');
       $('lgHead').innerHTML = ''; $('lgList').innerHTML = ''; show(false); return;
     }
     $('lgEmpty').textContent = ''; show(true);
@@ -3084,7 +3091,7 @@ const S4A = (() => {
     if (to.simOnly !== was.simOnly) renderSims();
     if (to.matchId !== was.matchId) {
       if (to.matchId) setMatch(to.matchId);
-      else { $('mChosen').textContent = X('先搜索选择一个小人。', 'Search for a Sim first.'); $('mBody').innerHTML = ''; $('mCount').textContent = ''; }
+      else { $('mChosen').textContent = X('先搜索选择一个模拟市民。', 'Search for a Sim first.'); $('mBody').innerHTML = ''; $('mCount').textContent = ''; }
     }
     showTab(to.tab);
     if (to.tab === 'tree') { renderTree(); $('treewrap').scrollLeft = to.tx; $('treewrap').scrollTop = to.ty; }
@@ -3092,7 +3099,7 @@ const S4A = (() => {
     showBack();
   };
 
-  // 切换语言：网页文字换掉，已读取的存档、筛选和当前小人都保留
+  // 切换语言：网页文字换掉，已读取的存档、筛选和当前模拟市民都保留
   $('lang').onclick = () => {
     LANG = LANG === 'en' ? 'zh' : 'en';
     try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
